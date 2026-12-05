@@ -1,12 +1,16 @@
 <p align="center"><img src="icons/icon.svg" width="96" alt="Rooted icon"></p>
 
-# Rooted
+<h1 align="center">Rooted</h1>
 
 A Firefox extension that removes the bloated parts of social media designed to keep you scrolling. Everything is a toggle in the toolbar menu, and any setting can be locked so your own rules are hard to break.
 
 Works on Firefox for desktop and Android.
 
-**Install:** [Rooted on Firefox Add-ons](https://addons.mozilla.org/firefox/search/?q=Rooted)
+**Install:** [Rooted on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/rooted-focus/)
+
+## Open source
+
+Rooted is fully open source under the MIT license, and all of its code is readable in this repo. There's no build step, minifying or bundling, so the files here are exactly what runs in your browser: the code in this repo matches the version published on Firefox Add-ons.
 
 ## Privacy
 
