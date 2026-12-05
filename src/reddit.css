@@ -1,0 +1,109 @@
+/* New Reddit ("shreddit") + old.reddit.com.
+   html[data-uns-page] is set by reddit.js: home | subreddit | post | popular | all | search | other */
+
+/* ---------- Feeds ---------- */
+html[data-uns-rd_hidehomefeed][data-uns-page="home"] :is(shreddit-feed, #main-content > div:has(shreddit-feed), shreddit-post, .main-container shreddit-feed),
+html[data-uns-rd_hidehomefeed][data-uns-page="home"] body.listing-page #siteTable,
+html[data-uns-rd_hidehomefeed][data-uns-page="home"] body.listing-page .nav-buttons { display: none !important; }
+
+/* Feed elements rendered while on Home stay hidden after you click away, until
+   Reddit swaps in the new page (otherwise the old feed flashes back for a moment). */
+html[data-uns-rd_hidehomefeed] [uns-home-feed] { display: none !important; }
+
+html[data-uns-rd_hidesubfeed][data-uns-page="subreddit"] :is(shreddit-feed, community-highlight-carousel, shreddit-post),
+html[data-uns-rd_hidesubfeed][data-uns-page="subreddit"] body.listing-page #siteTable,
+html[data-uns-rd_hidesubfeed][data-uns-page="subreddit"] body.listing-page .nav-buttons { display: none !important; }
+
+html[data-uns-rd_hidehomefeed][data-uns-page="home"] #main-content::after,
+html[data-uns-rd_hidesubfeed][data-uns-page="subreddit"] #main-content::after {
+  content: "Feed hidden by Rooted — search or open a post directly.";
+  display: block; padding: 80px 16px; text-align: center; opacity: .6; font-size: 1.1rem;
+}
+
+html[data-uns-rd_hidehighlights] community-highlight-carousel { display: none !important; }
+
+html[data-uns-rd_hidepromoted] :is(shreddit-ad-post, shreddit-comments-page-ad, shreddit-sidebar-ad,
+  shreddit-dynamic-ad-link, [data-promoted="true"], .promotedlink, .promoted, #ad_main, .ad-container) { display: none !important; }
+
+html[data-uns-rd_hiderelated] :is(faceplate-partial[src*="related"], faceplate-partial[name*="related"],
+  faceplate-partial[src*="more-posts"], faceplate-partial[name*="more-posts"], pdp-related-posts,
+  shreddit-related-posts, [bundlename*="related_posts"]) { display: none !important; }
+
+html[data-uns-rd_hideappprompts] :is([uns-xpromo], shreddit-async-loader[bundlename*="xpromo" i],
+  faceplate-tracker[noun*="xpromo" i], a[href*="reddit.app.link"], [slot="xpromo"], #xpromo-bottom-sheet,
+  shreddit-experience-tree:has(xpromo-new-app-selector)) { display: none !important; }
+
+/* ---------- Left sidebar ---------- */
+html[data-uns-rd_hideleftsidebar] :is(#left-sidebar-container, flex-left-nav-container, reddit-sidebar-nav) { display: none !important; }
+html[data-uns-rd_hideleftsidebar] shreddit-app { --left-nav-width: 0px !important; }
+
+html[data-uns-rd_hidepopular] :is(#left-sidebar, reddit-sidebar-nav, left-nav-top-section) :is(li, faceplate-tracker, left-nav-link):has(a[href^="/r/popular"]),
+html[data-uns-rd_hidepopular] :is(#left-sidebar, reddit-sidebar-nav) a[href^="/r/popular"],
+html[data-uns-rd_hidepopular] #sr-header-area a[href$="/r/popular/"] { display: none !important; }
+
+html[data-uns-rd_hideexplore] :is(#left-sidebar, reddit-sidebar-nav, left-nav-top-section) :is(li, faceplate-tracker, left-nav-link):has(a[href^="/explore"]),
+html[data-uns-rd_hideexplore] :is(#left-sidebar, reddit-sidebar-nav) a[href^="/explore"] { display: none !important; }
+
+html[data-uns-rd_hideall] :is(#left-sidebar, reddit-sidebar-nav, left-nav-top-section) :is(li, faceplate-tracker, left-nav-link):has(a[href^="/r/all"]),
+html[data-uns-rd_hideall] :is(#left-sidebar, reddit-sidebar-nav) a[href^="/r/all"],
+html[data-uns-rd_hideall] #sr-header-area a[href$="/r/all/"] { display: none !important; }
+
+html[data-uns-rd_hidestartcommunity] :is(li.left-nav-create-community-button, left-nav-top-section > li[slot="sr-creation-entrypoint-experiment"]) { display: none !important; }
+
+/* Home / Popular / News / Explore live in left-nav-top-section's shadow root;
+   reddit.js injects those rules there. */
+
+html[data-uns-rd_hidegames] :is(games-section-badge-controller, shreddit-games-section, games-section-badge-wrapper,
+  faceplate-tracker[noun="games_drawer"], faceplate-loader[name^="LeftNavGamesSection"] + faceplate-tracker,
+  left-nav-top-section ~ hr:has(+ faceplate-loader[name^="LeftNavGamesSection"]),
+  faceplate-expandable-section-helper:has(summary[aria-controls*="games" i]),
+  :is(#left-sidebar, reddit-sidebar-nav) :is(li, faceplate-tracker):has(a[href*="/games"], a[href*="games"][href*="reddit"])) { display: none !important; }
+
+html[data-uns-rd_hidecustomfeeds] :is(faceplate-expandable-section-helper:has(summary[aria-controls*="multireddit" i]),
+  faceplate-expandable-section-helper:has(summary[aria-controls*="custom" i]), #multireddits_section) { display: none !important; }
+
+html[data-uns-rd_hiderecent] :is(reddit-recent-pages, faceplate-expandable-section-helper:has(reddit-recent-pages),
+  faceplate-expandable-section-helper:has(summary[aria-controls*="recent" i])) { display: none !important; }
+
+html[data-uns-rd_hidecommunities] :is(faceplate-expandable-section-helper:has(summary[aria-controls*="communities" i]),
+  #communities_section, left-nav-communities-controller) { display: none !important; }
+
+/* Resources block + everything below it (marked by reddit.js), plus link-based fallbacks */
+html[data-uns-rd_hideresources] :is(#left-sidebar, reddit-sidebar-nav) :is([uns-resources],
+  faceplate-expandable-section-helper:has(summary[aria-controls*="resources" i]),
+  li:has(> a[href*="redditinc.com"]), li:has(> a[href*="reddithelp.com"]), li:has(> a[href*="ads.reddit.com"]),
+  li:has(> a[href*="developers.reddit.com"]), li:has(> a[href*="business.reddit.com"]), li:has(> a[href*="/posts/"]),
+  li:has(> a[href*="/best/communities"])) { display: none !important; }
+
+/* Divider lines left orphaned by hidden sections (marked by reddit.js) */
+html[data-uns-rd_enabled] hr[uns-hr-hidden] { display: none !important; }
+
+/* ---------- Right sidebar ---------- */
+html[data-uns-rd_hiderightsidebar] :is(#right-sidebar-container, #right-sidebar-contents, aside#right-sidebar, pdp-right-rail),
+html[data-uns-rd_hiderightsidebar] body > .content ~ .side,
+html[data-uns-rd_hiderightsidebar] .side { display: none !important; }
+
+html[data-uns-rd_hiderecentposts] :is(recent-posts, reddit-recent-posts, shreddit-recent-posts,
+  [id*="recent-posts" i], aside :is(div, section):has(> * > a[href*="clear-recent"])) { display: none !important; }
+
+html[data-uns-rd_hidepopularcommunities] :is(#popular-communities-list, popular-communities-list,
+  aside :is(div, section, faceplate-partial):has(> #popular-communities-list),
+  faceplate-partial[src*="popular-communities"], faceplate-partial[name*="popular-communities"]) { display: none !important; }
+
+/* ---------- Comments / scores ---------- */
+html[data-uns-rd_hidecomments] :is(shreddit-comment-tree, #comment-tree, comment-composer-host,
+  shreddit-comments-sort-dropdown, .commentarea) { display: none !important; }
+
+/* Light-DOM fallbacks; shadow-DOM scores are handled in reddit.js */
+html[data-uns-rd_hidecommentscores] :is(.comment .score, .comment .tagline .score) { display: none !important; }
+html[data-uns-rd_hidepostscores] :is(.link .midcol .score, .thing.link .score) { visibility: hidden !important; }
+
+/* ---------- Search ---------- */
+html[data-uns-rd_hidesearch] :is(reddit-search-large, faceplate-search-input, #search, search-dynamic-id-cache-controller) { display: none !important; }
+
+html[data-uns-rd_hidetrending] :is(#reddit-trending-searches-partial-container, faceplate-partial[src*="trending"],
+  faceplate-partial[name*="trending"], [id*="trending-searches" i], .trending-subreddits) { display: none !important; }
+
+/* ---------- Monochrome ---------- */
+/* On the root element a filter doesn't break position:fixed headers/players. */
+html[data-uns-rd_monochrome] { filter: grayscale(1) !important; }

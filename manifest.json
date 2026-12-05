@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "Rooted",
+  "version": "1.1.0",
+  "description": "Hides Shorts, recommendations, feeds and other scroll traps on YouTube and Reddit. Every feature is a toggle, settings can be locked, and it includes a video speed controller.",
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "rooted@broughsystems",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["none"] }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  },
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "Rooted",
+    "default_icon": "icons/icon.svg",
+    "default_popup": "options/options.html?popup"
+  },
+  "background": {
+    "scripts": ["src/background.js"]
+  },
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://www.youtube.com/*", "*://m.youtube.com/*", "*://music.youtube.com/*"],
+      "js": ["src/schema.js", "src/core.js", "src/youtube.js", "src/speed.js"],
+      "css": ["src/youtube.css"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["*://www.reddit.com/*", "*://reddit.com/*", "*://old.reddit.com/*", "*://new.reddit.com/*", "*://sh.reddit.com/*"],
+      "js": ["src/schema.js", "src/core.js", "src/reddit.js", "src/speed.js"],
+      "css": ["src/reddit.css"],
+      "run_at": "document_start"
+    }
+  ]
+}

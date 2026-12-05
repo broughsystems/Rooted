@@ -1,0 +1,198 @@
+/* Every rule is gated on a <html data-uns-*> attribute set by core.js.
+   Selectors were checked against YouTube's markup as of Dec 2026. */
+
+/* ---------- Shorts ---------- */
+html[data-uns-yt_hideshorts] :is(
+  ytd-rich-shelf-renderer[is-shorts],
+  ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+  ytd-reel-shelf-renderer,
+  grid-shelf-view-model:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2),
+  ytd-item-section-renderer:has(> #contents > grid-shelf-view-model:only-child),
+  ytd-rich-item-renderer:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2, a[href^="/shorts/"]),
+  ytd-video-renderer:has(a#thumbnail[href^="/shorts/"]),
+  ytd-grid-video-renderer:has(a[href^="/shorts/"]),
+  ytd-guide-entry-renderer:has(a[href^="/shorts"]),
+  ytd-guide-entry-renderer:has(> a#endpoint[title="Shorts"]),
+  ytd-mini-guide-entry-renderer:has(a[title="Shorts"]),
+  ytd-mini-guide-entry-renderer:has(a[href^="/shorts"]),
+  ytd-notification-renderer:has(a[href^="/shorts/"]),
+  yt-tab-shape[tab-title="Shorts"],
+  ytm-pivot-bar-item-renderer:has(.pivot-shorts),
+  ytm-reel-shelf-renderer,
+  ytm-shorts-lockup-view-model,
+  ytm-rich-section-renderer:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2, ytm-reel-shelf-renderer),
+  ytm-rich-item-renderer:has(ytm-shorts-lockup-view-model, a[href^="/shorts/"]),
+  ytm-video-with-context-renderer:has(a[href^="/shorts/"]),
+  ytm-compact-video-renderer:has(a[href^="/shorts/"]),
+  ytm-item-section-renderer:has(> lazy-list > ytm-reel-shelf-renderer:only-child)
+) { display: none !important; }
+
+/* ---------- Community posts in Home / Subscriptions ----------
+   html[data-uns-ytpage] is set by youtube.js (home | subs | watch | search | other).
+   Scoped to those two feeds so a channel's own Posts tab still works. */
+html[data-uns-yt_hideposts]:is([data-uns-ytpage="home"], [data-uns-ytpage="subs"]) :is(
+  ytd-rich-item-renderer:has(ytd-post-renderer, ytd-backstage-post-thread-renderer, ytd-backstage-post-renderer, ytd-shared-post-renderer, a[href^="/post/"]),
+  ytd-rich-section-renderer:has(ytd-post-renderer, ytd-backstage-post-thread-renderer, ytd-backstage-post-renderer),
+  ytd-backstage-post-thread-renderer, ytd-post-renderer,
+  ytm-rich-item-renderer:has(ytm-backstage-post-thread-renderer, ytm-backstage-post-renderer, ytm-post-renderer, a[href^="/post/"]),
+  ytm-rich-section-renderer:has(ytm-backstage-post-thread-renderer, ytm-backstage-post-renderer, ytm-post-renderer),
+  ytm-backstage-post-thread-renderer, ytm-post-renderer
+) { display: none !important; }
+
+/* ---------- Home ---------- */
+html[data-uns-yt_hidehomefeed] ytd-browse[page-subtype="home"] :is(#contents, #header, ytd-feed-filter-chip-bar-renderer),
+html[data-uns-yt_hidehomefeed] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer { display: none !important; }
+html[data-uns-yt_hidehomefeed] ytd-browse[page-subtype="home"]::after {
+  content: "Home feed hidden by Rooted — search for what you came here for.";
+  display: block; padding: 120px 24px; text-align: center;
+  font: 500 1.6rem "Roboto", sans-serif; color: var(--yt-spec-text-secondary, #888);
+}
+
+html[data-uns-yt_hidehomechips] ytd-browse[page-subtype="home"] :is(#header, ytd-feed-filter-chip-bar-renderer),
+html[data-uns-yt_hidehomechips][data-uns-ytpage="home"] ytm-browse ytm-feed-filter-chip-bar-renderer { display: none !important; }
+
+/* mobile home feed */
+html[data-uns-yt_hidehomefeed][data-uns-ytpage="home"] ytm-browse :is(ytm-rich-grid-renderer, ytm-section-list-renderer, ytm-feed-filter-chip-bar-renderer) { display: none !important; }
+html[data-uns-yt_hidehomefeed][data-uns-ytpage="home"] ytm-browse::after {
+  content: "Home feed hidden by Rooted — search for what you came here for.";
+  display: block; padding: 80px 24px; text-align: center; font-size: 1.5rem; opacity: .6;
+}
+html[data-uns-yt_hidehomeshelves][data-uns-ytpage="home"] ytm-browse ytm-rich-section-renderer { display: none !important; }
+
+html[data-uns-yt_hidehomeshelves] ytd-browse[page-subtype="home"] ytd-rich-section-renderer,
+html[data-uns-yt_hidehomeshelves] ytd-statement-banner-renderer,
+html[data-uns-yt_hidehomeshelves] ytd-brand-video-shelf-renderer { display: none !important; }
+
+/* Videos per row: core.js sets --uns-yt-cols on <html> */
+html[data-uns-yt_gridcolumns] ytd-rich-grid-renderer {
+  --ytd-rich-grid-items-per-row: var(--uns-yt-cols) !important;
+  --ytd-rich-grid-posts-per-row: var(--uns-yt-cols) !important;
+  --ytd-rich-grid-slim-items-per-row: var(--uns-yt-cols) !important;
+}
+html[data-uns-yt_gridcolumns] ytd-rich-grid-row,
+html[data-uns-yt_gridcolumns] ytd-rich-grid-row > #contents { display: contents !important; }
+html[data-uns-yt_gridcolumns] ytd-rich-grid-renderer > #contents {
+  display: grid !important;
+  grid-template-columns: repeat(var(--uns-yt-cols), minmax(0, 1fr));
+}
+html[data-uns-yt_gridcolumns] ytd-rich-grid-renderer > #contents > :is(ytd-rich-section-renderer, ytd-continuation-item-renderer) {
+  grid-column: 1 / -1;
+}
+html[data-uns-yt_gridcolumns] ytd-rich-grid-renderer ytd-rich-item-renderer {
+  width: auto !important; margin-left: 8px !important; margin-right: 8px !important;
+}
+
+/* ---------- Watch page ---------- */
+html[data-uns-yt_hiderelated] ytd-watch-flexy :is(#related, ytd-watch-next-secondary-results-renderer) { display: none !important; }
+
+/* With recommendations hidden the right column is empty: drop it and centre the
+   video/description/comments column at the width it had beside the sidebar.
+   Skipped while that column holds something you'd want: a playlist, live chat,
+   or an open panel (transcript, chapters…). Theater mode is unaffected because
+   the player sits outside this column there. */
+html[data-uns-yt_hiderelated] ytd-watch-flexy:not([is-single-column]) #columns:not(:has(
+    ytd-playlist-panel-renderer:not([hidden]),
+    #chat-container ytd-live-chat-frame:not([hidden]),
+    ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]
+  )) {
+  justify-content: center !important;
+}
+html[data-uns-yt_hiderelated] ytd-watch-flexy:not([is-single-column]) #columns:not(:has(
+    ytd-playlist-panel-renderer:not([hidden]),
+    #chat-container ytd-live-chat-frame:not([hidden]),
+    ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]
+  )) > #secondary {
+  display: none !important;
+}
+html[data-uns-yt_hiderelated] ytd-watch-flexy:not([is-single-column]) #columns:not(:has(
+    ytd-playlist-panel-renderer:not([hidden]),
+    #chat-container ytd-live-chat-frame:not([hidden]),
+    ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]
+  )) > #primary {
+  /* Same width it had beside the sidebar: column width minus the sidebar
+     (plus its 16px padding), the 16px left margin and #primary's own 16px
+     right padding (width is content-box). The margin/padding are untouched,
+     which keeps the video itself exactly centred. */
+  flex: 0 0 auto !important;
+  width: calc(100% - var(--ytd-watch-flexy-sidebar-width, 402px) - 3 * var(--ytd-watch-flexy-horizontal-page-margin, 16px)) !important;
+}
+
+html[data-uns-yt_hideendscreen] :is(
+  .ytp-endscreen-content, .html5-endscreen, .ytp-ce-element, .ytp-fullscreen-grid,
+  .ytp-autonav-endscreen-countdown-overlay, .ytp-endscreen-previous, .ytp-endscreen-next,
+  .ytp-suggested-action, .ytp-pause-overlay
+) { display: none !important; }
+
+html[data-uns-yt_hidecomments] ytd-watch-flexy :is(ytd-comments#comments, #comments),
+html[data-uns-yt_hidecomments] :is(yt-comment-teaser-carousel-item-view-model, ytm-comment-section-renderer,
+  ytm-comments-entry-point-header-renderer, ytm-engagement-panel-section-list-renderer[panel-target-id*="comment" i]) { display: none !important; }
+
+html[data-uns-yt_hiderelated] :is(ytm-item-section-renderer[section-identifier="related-items"],
+  ytm-single-column-watch-next-results-renderer ytm-item-section-renderer:has(ytm-video-with-context-renderer)) { display: none !important; }
+html[data-uns-yt_hidelivechat] :is(#chat-container, ytd-live-chat-frame, #chat, ytm-live-chat-renderer, ytm-live-chat-item-section-renderer) { display: none !important; }
+html[data-uns-yt_hidemerch] :is(ytm-merch-shelf-renderer, ytm-ticket-shelf-renderer, ytm-product-list-renderer, ytd-merch-shelf-renderer, ytd-ticket-shelf-renderer, ytd-offer-module-renderer,
+  ytd-product-list-renderer, ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-structured-description"] ytd-merch-shelf-renderer) { display: none !important; }
+
+/* ---------- Navigation ---------- */
+/* Guide sections are matched by the links they contain, not their (localised) titles */
+html[data-uns-yt_hideexplore] ytd-guide-section-renderer:has(a[href^="/feed/trending"], a[href^="/gaming"], a[href*="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ"], a[href*="/channel/UCYfdidRxbB8Qhf0Nx7ioOYw"]),
+html[data-uns-yt_hideexplore] ytd-guide-entry-renderer:has(a[href^="/feed/trending"], a[href^="/feed/explore"]),
+html[data-uns-yt_hideexplore] ytd-mini-guide-entry-renderer:has(a[href^="/feed/explore"], a[href^="/feed/trending"]) { display: none !important; }
+
+html[data-uns-yt_hidemorefromyt] ytd-guide-section-renderer:has(a[href*="youtube.com/premium"], a[href^="/premium"], a[href*="music.youtube.com"], a[href*="youtubekids.com"]) { display: none !important; }
+
+html[data-uns-yt_hidenotifications] ytd-notification-topbar-button-renderer { display: none !important; }
+
+html[data-uns-yt_hidesearchshelves][data-uns-ytpage="search"] :is(ytm-shelf-renderer, ytm-horizontal-card-list-renderer, ytm-vertical-list-renderer),
+html[data-uns-yt_hidesearchshelves] ytd-search :is(ytd-shelf-renderer, ytd-horizontal-card-list-renderer,
+  ytd-vertical-list-renderer, ytd-search-refinement-card-renderer, ytd-movie-renderer) { display: none !important; }
+
+html[data-uns-yt_hidewatched] :is(ytd-rich-item-renderer, ytd-video-renderer, ytd-grid-video-renderer, ytd-compact-video-renderer, yt-lockup-view-model,
+  ytm-rich-item-renderer, ytm-video-with-context-renderer, ytm-compact-video-renderer):has(ytm-thumbnail-overlay-resume-playback-renderer, ytd-thumbnail-overlay-resume-playback-renderer, yt-thumbnail-overlay-progress-bar-view-model) { display: none !important; }
+
+/* ---------- Focus ---------- */
+html[data-uns-yt_grayscalethumbs] :is(ytd-thumbnail, yt-thumbnail-view-model, .yt-lockup-view-model__content-image) img {
+  filter: grayscale(1); transition: filter .2s;
+}
+html[data-uns-yt_grayscalethumbs] :is(ytd-thumbnail, yt-thumbnail-view-model, .yt-lockup-view-model__content-image):hover img { filter: none; }
+
+/* View counts are tagged [uns-ytviews] by youtube.js (matched by text). */
+html[data-uns-yt_hideviewcounts] [uns-ytviews],
+html[data-uns-yt_hideviewcounts] :is(#metadata-line span.inline-metadata-item:first-of-type, #view-count) { display: none !important; }
+
+/* Like counts: the number on the video's Like button and on comments */
+html[data-uns-yt_hidelikecounts] :is(like-button-view-model, ytd-toggle-button-renderer#like-button) :is(.yt-spec-button-shape-next__button-text-content, .ytSpecButtonShapeNextButtonTextContent, #text),
+html[data-uns-yt_hidelikecounts] :is(#vote-count-middle, #vote-count-left, ytd-comment-engagement-bar #vote-count-middle,
+  ytm-comment-renderer .comment-icons .comment-count, ytm-comment-renderer [aria-label$="likes" i] + span) { display: none !important; }
+
+
+/* ---------- Monochrome ---------- */
+/* On the root element a filter doesn't break position:fixed headers/players. */
+html[data-uns-yt_monochrome] { filter: grayscale(1) !important; }
+
+/* ---------- Buttons under the video / description ----------
+   youtube.js tags each action button with [uns-ytbtn] (matched by its label,
+   since the buttons share generic tags) and the members/hype labels with
+   [uns-ytmembers]. */
+html[data-uns-yt_hidebtnshare] [uns-ytbtn="share"],
+html[data-uns-yt_hidebtnask] [uns-ytbtn="ask"],
+html[data-uns-yt_hidebtnsave] [uns-ytbtn="save"],
+html[data-uns-yt_hidebtnother] [uns-ytbtn="other"],
+html[data-uns-yt_hidebtnmore] [uns-ytbtn="more"],
+html[data-uns-yt_hidejoin] [uns-ytbtn="join"],
+html[data-uns-yt_hidejoin] :is(ytd-watch-metadata #sponsor-button, #sponsor-button.ytd-video-owner-renderer,
+  ytd-c4-tabbed-header-renderer #sponsor-button, yt-page-header-view-model yt-button-view-model:has(button[aria-label^="Join" i])),
+html[data-uns-yt_hidemembersfirst] [uns-ytmembers] { display: none !important; }
+
+/* Description text only: #info-container (views, upload date) stays. */
+html[data-uns-yt_hidedescription] ytd-watch-metadata #description :is(
+  ytd-text-inline-expander, #description-inline-expander, #snippet, #expanded, #collapse, #expand,
+  ytd-structured-description-content-renderer, #structured-description),
+html[data-uns-yt_hidedescription] ytm-slim-video-metadata-section-renderer :is(
+  ytm-structured-description-content-renderer, ytm-expandable-video-description-body-renderer) { display: none !important; }
+/* nothing left to expand, so don't show it as clickable */
+html[data-uns-yt_hidedescription] ytd-watch-metadata #description { cursor: default !important; }
+
+/* ---------- Pinned comments (tagged by youtube.js) ---------- */
+html[data-uns-yt_hidepinned] [uns-pinned],
+html[data-uns-yt_hidepinnedads] [uns-pinned="ad"] { display: none !important; }

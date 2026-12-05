@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Rooted settings</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="options.css">
+  <script src="init.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="../icons/icon.svg" alt="" width="28" height="28">
+      <h1>Rooted</h1>
+    </div>
+    <nav id="tabs" role="tablist"></nav>
+  </header>
+
+  <main>
+    <p class="intro full-only">
+      Changes apply instantly to open tabs. The <span class="lock-inline">🔒</span> next to a setting
+      freezes it: a locked setting can't be changed again unless you remove and reinstall the extension.
+      Settings sync between computers through Firefox Sync; locks stay on the computer where you set them.
+    </p>
+    <div id="panels"></div>
+    <footer class="actions">
+      <button id="lockOn" class="ghost">Lock everything that's currently on</button>
+      <button id="reset" class="ghost">Reset unlocked settings to defaults</button>
+      <button id="export" class="ghost full-only">Export settings</button>
+      <button id="import" class="ghost full-only">Import settings</button>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
+      <a href="#" id="openFull" class="popup-only">Open in a tab</a>
+      <span id="status" aria-live="polite"></span>
+    </footer>
+  </main>
+
+  <dialog id="confirm">
+    <form method="dialog">
+      <h2 id="confirmTitle">Lock this setting?</h2>
+      <p id="confirmBody"></p>
+      <p class="muted">Type <strong>lock</strong> to confirm.</p>
+      <input id="confirmInput" autocomplete="off" spellcheck="false">
+      <menu>
+        <button value="cancel" class="ghost">Cancel</button>
+        <button value="ok" id="confirmOk" class="danger" disabled>Lock it</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <script src="../src/schema.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

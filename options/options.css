@@ -1,0 +1,146 @@
+:root {
+  --bg: #f6f6f4; --card: #fff; --text: #1d1d1f; --muted: #6b6b70; --line: #e4e4e0;
+  --accent: #2f7d5b; --accent-soft: #e3f1ea; --danger: #c0392b; --danger-soft: #fbe9e7;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416; --card: #1e1e21; --text: #ececee; --muted: #9a9aa1; --line: #2e2e33;
+    --accent: #4fbf8b; --accent-soft: #1d3329; --danger: #ef6b5b; --danger-soft: #3a1f1c;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+
+header {
+  position: sticky; top: 0; z-index: 5; background: var(--bg);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 18px max(24px, calc((100vw - 760px) / 2)); border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+nav { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+nav button {
+  border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600;
+  padding: 6px 16px; border-radius: 7px; cursor: pointer;
+}
+nav button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+
+main { max-width: 760px; margin: 0 auto; padding: 20px 24px 60px; }
+.intro { color: var(--muted); margin: 0 0 20px; }
+.lock-inline { font-size: 13px; }
+
+section.group { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; overflow: hidden; }
+section.group h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0; padding: 14px 18px 8px; }
+
+.row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 14px; padding: 12px 18px; border-top: 1px solid var(--line); }
+.row:first-of-type { border-top: 0; }
+.row.child { padding-left: 42px; }
+.row.covered .text { opacity: .45; }
+.row .label { font-weight: 550; }
+.row .desc { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.row .note { color: var(--muted); font-size: 12px; font-style: italic; }
+
+/* switch */
+.switch { position: relative; width: 42px; height: 24px; }
+.switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; cursor: pointer; z-index: 1; }
+.switch .track { position: absolute; inset: 0; background: var(--line); border-radius: 99px; transition: background .15s; }
+.switch .track::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s;
+}
+.switch input:checked + .track { background: var(--accent); }
+.switch input:checked + .track::after { transform: translateX(18px); }
+.switch input:disabled { cursor: not-allowed; }
+.switch input:disabled + .track { opacity: .55; }
+.switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+select {
+  font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 8px; padding: 5px 8px;
+}
+
+.lock {
+  border: 0; background: none; cursor: pointer; font-size: 15px; width: 30px; height: 30px; border-radius: 8px;
+  filter: grayscale(1); opacity: .35;
+}
+.lock:hover { opacity: .8; background: var(--bg); }
+.lock.locked { filter: none; opacity: 1; background: var(--danger-soft); cursor: default; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 24px; }
+button.ghost, button.danger {
+  font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--card); color: var(--text);
+}
+button.ghost:hover { border-color: var(--muted); }
+button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+#status { color: var(--accent); font-size: 14px; }
+
+dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); max-width: 420px; padding: 22px; }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+dialog h2 { margin: 0 0 8px; font-size: 18px; }
+dialog .muted { color: var(--muted); }
+dialog input { width: 100%; font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+dialog menu { display: flex; justify-content: flex-end; gap: 8px; padding: 0; margin: 16px 0 0; }
+
+/* master switch row */
+.row.master .label { font-weight: 700; }
+
+/* ---------- popup (toolbar menu) ---------- */
+.popup-only { display: none; }
+html.popup .popup-only { display: inline; }
+html.popup .full-only { display: none; }
+html.popup body { width: 420px; font-size: 13.5px; }
+html.popup header { padding: 10px 14px; }
+html.popup h1 { font-size: 16px; }
+html.popup .brand img { width: 22px; height: 22px; }
+html.popup nav button { padding: 4px 12px; }
+html.popup main { padding: 10px 12px 14px; }
+html.popup section.group { margin-bottom: 10px; border-radius: 10px; }
+html.popup section.group h2 { font-size: 11px; padding: 10px 14px 4px; }
+html.popup .row { padding: 8px 12px; gap: 10px; }
+html.popup .row.child { padding-left: 28px; }
+html.popup .row .desc { font-size: 12px; }
+html.popup .lock { width: 26px; height: 26px; font-size: 13px; }
+html.popup .actions { margin-top: 12px; gap: 6px; }
+html.popup button.ghost { font-size: 12.5px; padding: 6px 10px; }
+html.popup #openFull { color: var(--accent); font-size: 13px; margin-left: auto; }
+/* The lock dialog needs to fit inside the popup */
+html.popup dialog { max-width: 380px; padding: 16px; }
+
+.off-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--danger-soft); color: var(--text); border: 1px solid var(--danger);
+  border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-weight: 550;
+}
+.off-banner[hidden] { display: none; }
+.off-banner button {
+  font: inherit; font-weight: 600; border: 0; border-radius: 7px; padding: 6px 12px;
+  background: var(--accent); color: #fff; cursor: pointer; white-space: nowrap;
+}
+
+/* Firefox for Android opens the menu full-screen. Detected by user agent in
+   options.js (html.mobile), NOT by a width media query: on desktop the popup is
+   briefly narrow while Firefox measures it, and a width query made it flip
+   layouts and grow the window. */
+html.mobile.popup body { width: auto; }
+html.mobile header { padding: 12px 14px; flex-wrap: wrap; }
+html.mobile main { padding: 12px 12px 40px; }
+html.mobile .row { gap: 10px; }
+html.mobile .switch { width: 46px; height: 26px; }
+html.mobile .switch .track::after { width: 20px; height: 20px; }
+html.mobile .switch input:checked + .track::after { transform: translateX(20px); }
+
+/* Fixed-size menu: Firefox re-measures a popup whenever its content changes
+   (e.g. switching tabs). Pin both html and body to one size so the measurement
+   is always the same, and scroll only the settings area. */
+html.popup:not(.mobile), html.popup:not(.mobile) body {
+  width: 420px; min-width: 420px; max-width: 420px;
+  height: 580px; min-height: 580px; max-height: 580px;
+  overflow: hidden;
+}
+html.popup body { display: flex; flex-direction: column; margin: 0; }
+html.popup header { flex: none; position: static; }
+html.popup main { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; max-width: none; }
+html.popup.mobile, html.popup.mobile body { height: 100vh; height: 100dvh; overflow: hidden; }
