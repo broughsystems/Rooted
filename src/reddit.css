@@ -16,7 +16,7 @@ html[data-uns-rd_hidesubfeed][data-uns-page="subreddit"] body.listing-page .nav-
 
 html[data-uns-rd_hidehomefeed][data-uns-page="home"] #main-content::after,
 html[data-uns-rd_hidesubfeed][data-uns-page="subreddit"] #main-content::after {
-  content: "Feed hidden by Rooted — search or open a post directly.";
+  content: "Feed hidden by Rooted. Search or open a post directly.";
   display: block; padding: 80px 16px; text-align: center; opacity: .6; font-size: 1.1rem;
 }
 
@@ -107,3 +107,8 @@ html[data-uns-rd_hidetrending] :is(#reddit-trending-searches-partial-container, 
 /* ---------- Monochrome ---------- */
 /* On the root element a filter doesn't break position:fixed headers/players. */
 html[data-uns-rd_monochrome] { filter: grayscale(1) !important; }
+
+/* ---------- Reddit Answers (AI) on search results ---------- */
+html[data-uns-rd_hideanswers] :is(search-answers-preview, .search-answers-preview-section,
+  search-telemetry-tracker:has(> .search-answers-preview-section), [id*="answers_preview"],
+  a#search-results-page-tab-ai_search, a[slot="ai_search"], a[href*="type=ai_search"]) { display: none !important; }

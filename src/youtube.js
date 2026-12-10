@@ -50,6 +50,68 @@
     else root.style.removeProperty("--uns-yt-cols");
   }
 
+  // ---- Limit recommended videos on Home ---------------------------------------
+  // Keeps the first N rows of the feed. Everything after them, including
+  // YouTube's "load more" spinner, is tagged [uns-over] and hidden, so scrolling
+  // down never fetches more videos.
+  function limitHome() {
+    // desktop (ytd-) and the mobile site used by Firefox on Android (ytm-)
+    const grid = document.querySelector('ytd-browse[page-subtype="home"] ytd-rich-grid-renderer') ||
+                 (location.hostname.startsWith("m.") ? document.querySelector("ytm-browse ytm-rich-grid-renderer") : null);
+    const contents = grid?.querySelector(":scope > #contents, :scope > .rich-grid-renderer-contents");
+    if (!contents) return;
+    const on = S().yt_enabled !== false && S().yt_limitHome && !S().yt_hideHomeFeed && location.pathname === "/";
+    let note = contents.querySelector(":scope > .uns-limit-note");
+    if (!on) {
+      for (const el of contents.querySelectorAll(":scope > [uns-over]")) el.removeAttribute("uns-over");
+      note?.remove();
+      return;
+    }
+    // Only count what is really on screen: ads and shelves hidden by Rooted (or
+    // another blocker) don't use up a slot. Tags are cleared first so the check
+    // sees YouTube's own layout; this all runs before the page is painted.
+    const kids = [...contents.children].filter(el => el !== note);
+    for (const el of kids) el.removeAttribute("uns-over");
+    const shown = kids.map(el => getComputedStyle(el).display !== "none" && el.getClientRects().length > 0);
+    const ITEM = "ytd-rich-item-renderer, ytm-rich-item-renderer";
+    const items = kids.filter((el, i) => shown[i] && el.matches(ITEM));
+    // Videos per row as laid out right now (follows "Videos per row" too).
+    let perRow = 0;
+    if (items.length) {
+      const top = items[0].getBoundingClientRect().top;
+      perRow = items.filter(el => Math.abs(el.getBoundingClientRect().top - top) < 4).length;
+    }
+    if (!perRow || perRow === items.length && items.length < 3)
+      perRow = parseInt(getComputedStyle(grid).getPropertyValue("--ytd-rich-grid-items-per-row")) || perRow || 3;
+    // On the mobile site a phone shows one video per row, so it gets as many
+    // videos as the same rows hold on a computer (3 per row, or "Videos per row").
+    const perLimitRow = location.hostname.startsWith("m.") ? Math.max(perRow, parseInt(S().yt_gridColumns) || 3) : perRow;
+    const limit = perLimitRow * (parseInt(S().yt_limitHomeRows) || 3);
+    let count = 0, firstOver = null;
+    kids.forEach((el, i) => {
+      if (!shown[i]) return;
+      if (count >= limit) { el.setAttribute("uns-over", ""); firstOver ||= el; return; }
+      if (el.matches(ITEM)) count++;
+      else if (el.matches("ytd-rich-grid-row")) count += el.querySelectorAll(ITEM).length;
+      // a shelf takes a full row, so the next video starts a new row
+      else if (count % perRow) count += perRow - (count % perRow);
+    });
+    // things already hidden by something else stay hidden; tag them too once past the limit
+    if (firstOver) {
+      let past = false;
+      for (const el of kids) { if (el === firstOver) past = true; if (past) el.setAttribute("uns-over", ""); }
+    }
+    if (!firstOver) { note?.remove(); return; }
+    if (!note) {
+      note = document.createElement("div");
+      note.className = "uns-limit-note";
+      note.textContent = "That's all for now. Search for what you came here for.";
+    }
+    if (note.nextElementSibling !== firstOver) contents.insertBefore(note, firstOver);
+  }
+  let limitTimer;
+  window.addEventListener("resize", () => { clearTimeout(limitTimer); limitTimer = setTimeout(limitHome, 150); });
+
   // ---- Autoplay -------------------------------------------------------------
   // Flip the toggle off once per video so a manual re-enable is respected
   // until the next video.
@@ -193,6 +255,56 @@
   // separator after them). Only runs while the toggle is on.
   const VIEWS_RE = /^([\d.,]+\s*[KMB]?\s+(views?|watching( now)?)|no views)$/i;
   let viewsTimer = null, viewsLast = 0;
+  // A sidebar section that holds only "Report history" (signed out) is tagged so
+  // it can be hidden whole, with its divider, instead of left empty.
+  const RH = 'a[href*="reporthistory"], a[title="Report history"]';
+  function markGuideSections() {
+    for (const sec of document.querySelectorAll("ytd-guide-section-renderer")) {
+      const entries = sec.querySelectorAll("ytd-guide-entry-renderer");
+      const only = entries.length > 0 && [...entries].every(e => e.querySelector(RH));
+      sec.toggleAttribute("uns-only-rh", only);
+    }
+  }
+
+  // ---- GIFs in comments ---------------------------------------------------------
+  // Any picture or animated clip in a comment that isn't an avatar, emoji or
+  // badge, and is GIF-sized or comes from a GIF library, is tagged [uns-gif].
+  // A comment with nothing else in it is tagged whole.
+  const COMMENT = "ytd-comment-view-model, ytd-comment-renderer, ytm-comment-renderer, ytm-comment-view-model";
+  const NOT_GIF = "#author-thumbnail, [id*='avatar'], [class*='Avatar'], [class*='avatar'], .ytAttributedStringInlineBlockMod, " +
+    "#creator-heart, ytd-creator-heart-renderer, ytd-author-comment-badge-renderer, #vote-count-left, #toolbar, #action-buttons, " +
+    "ytd-comment-engagement-bar, ytd-comment-replies-renderer, yt-sub-thread, #replies, #sponsor-comment-badge, yt-icon, svg";
+  const GIF_SRC = /tenor\.com|giphy\.com|\.gif(\?|$)|\.mp4(\?|$)/i;
+  let gifTimer = null, gifLast = 0;
+  function markGifs() {
+    if (!/^\/(watch|shorts)/.test(location.pathname)) return;
+    const wait = 400 - (Date.now() - gifLast);
+    if (wait > 0) { if (!gifTimer) gifTimer = setTimeout(() => { gifTimer = null; markGifs(); }, wait); return; }
+    gifLast = Date.now();
+    for (const c of document.querySelectorAll(COMMENT)) {
+      if (c.parentElement?.closest(COMMENT)) continue; // inner part of another comment element
+      let found = false;
+      for (const m of c.querySelectorAll("img, video, picture")) {
+        if (m.closest(NOT_GIF) || m.closest(COMMENT) !== c) continue;
+        const r = m.getBoundingClientRect();
+        const src = m.currentSrc || m.src || m.getAttribute("src") || m.querySelector?.("source")?.src || "";
+        if (!(r.width >= 48 && r.height >= 48) && !GIF_SRC.test(src)) continue;
+        // hide the GIF with any wrapper that holds nothing else
+        let box = m;
+        while (box.parentElement && box.parentElement !== c && box.parentElement.children.length === 1 &&
+               !box.parentElement.matches("#content, #expander, #main, #body, #comment-content, yt-attributed-string")) box = box.parentElement;
+        box.setAttribute("uns-gif", "");
+        found = true;
+      }
+      if (!found) continue;
+      const text = c.querySelector("#content-text, .comment-text, yt-attributed-string");
+      const empty = !text || !text.textContent.trim();
+      const whole = c.closest("ytd-comment-thread-renderer, ytm-comment-thread-renderer");
+      // a top-level comment that is only a GIF goes with its thread (replies are hidden too)
+      (whole && whole.querySelector(COMMENT) === c ? whole : c).toggleAttribute("uns-gif-only", empty);
+    }
+  }
+
   function markViews() {
     if (!S().yt_hideViewCounts) return;
     // Throttle: YouTube mutates constantly while scrolling; ~3 scans/second is plenty.
@@ -204,6 +316,20 @@
       const t = el.textContent.replace(/\s+/g, " ").trim();
       if (t.length > 24 || !VIEWS_RE.test(t)) continue;
       if ([...el.children].some(c => VIEWS_RE.test(c.textContent.trim()))) continue; // a child is the tighter match
+      tagViews(el);
+    }
+    // Newer cards show just "380K" beside an eye icon; the word "views" is only
+    // in the element's aria-label ("380 thousand views").
+    for (const el of document.querySelectorAll('[aria-label$=" views" i], [aria-label$=" view" i], [aria-label$=" watching" i], [aria-label*=" watching now" i]')) {
+      if (el.hasAttribute("uns-ytviews") || el.closest("button, a[href]") || el.textContent.trim().length > 12) continue;
+      tagViews(el);
+      const icon = el.previousElementSibling; // the eye icon in front of the number
+      if (icon && !icon.textContent.trim() && /LeadingIcon|leading-icon/i.test(icon.className)) icon.setAttribute("uns-ytviews", "");
+    }
+  }
+
+  function tagViews(el) {
+    {
       el.setAttribute("uns-ytviews", "");
       // Also hide the separator that follows: a "•", or YouTube's spacer of
       // plain/non-breaking spaces (an element or a bare text node).
@@ -234,7 +360,12 @@
       const text = (top.querySelector("#content-text, .comment-text, yt-attributed-string")?.textContent || top.textContent).replace(/\s+/g, " ");
       const outsideLink = [...top.querySelectorAll("#content-text a[href], yt-attributed-string a[href]")].some(a =>
         /youtube\.com\/redirect|^https?:\/\/(?!(www\.|m\.)?youtube\.com|youtu\.be)/i.test(a.href));
-      const isAd = STRONG_AD.test(text) || (outsideLink && SOFT_AD.test(text));
+      // Creators almost never pin an outside link except to promote something,
+      // so a pinned comment with one (linked, or written out like bitdefend.me/x)
+      // counts as an ad; otherwise fall back to the sales-phrase list.
+      const plainUrl = (text.match(/\b(?:[a-z0-9-]+\.)+(?:com|me|gg|link|io|co|net|org|ly|tv|app|shop|store|xyz)\/\S+/gi) || [])
+        .some(u => !/^(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\//i.test(u));
+      const isAd = outsideLink || plainUrl || STRONG_AD.test(text);
       const val = isAd ? "ad" : "yes";
       if (thread.getAttribute("uns-pinned") !== val) thread.setAttribute("uns-pinned", val);
     }
@@ -265,7 +396,7 @@
   // ---- Wiring ---------------------------------------------------------------
   setPageType();
   redirectIfNeeded();
-  Unscroll.onChange(() => { setPageType(); redirectIfNeeded(); applyColumns(); hideShortsChips(); markViews(); expandedFor = null; expandForFullInfo(); });
+  Unscroll.onChange(() => { setPageType(); redirectIfNeeded(); applyColumns(); hideShortsChips(); markViews(); limitHome(); expandedFor = null; expandForFullInfo(); });
   applyColumns();
 
   document.addEventListener("yt-navigate-finish", () => {
@@ -274,7 +405,7 @@
   });
   Unscroll.onUrlChange(() => { setPageType(); if (!redirectIfNeeded()) autoplayHandledFor = null; });
 
-  setInterval(() => { handleAutoplay(); handleNonStop(); hideShortsChips(); }, 1000);
+  setInterval(() => { handleAutoplay(); handleNonStop(); hideShortsChips(); limitHome(); markGifs(); }, 1000);
 
   // Tag buttons as soon as YouTube renders them (MutationObserver callbacks run
   // before paint, so hidden buttons never flash).
@@ -282,12 +413,15 @@
     markWatchButtons();
     markPinned();
     markViews();
+    markGuideSections();
+    markGifs();
+    limitHome();
     expandForFullInfo();
     let queued = false;
     new MutationObserver(() => {
       if (queued) return;
       queued = true;
-      queueMicrotask(() => { queued = false; markWatchButtons(); markPinned(); markViews(); expandForFullInfo(); });
+      queueMicrotask(() => { queued = false; markWatchButtons(); markPinned(); markViews(); markGuideSections(); markGifs(); limitHome(); expandForFullInfo(); });
     }).observe(document.body, { childList: true, subtree: true });
   });
 })();

@@ -56,7 +56,7 @@ function buildTabs() {
     banner.className = "off-banner";
     banner.dataset.prefix = site.prefix;
     const msg = document.createElement("span");
-    msg.textContent = `Rooted is switched off for ${site.title} — none of these settings are active.`;
+    msg.textContent = `Rooted is switched off for ${site.title}. None of these settings are active.`;
     const btn = document.createElement("button");
     btn.textContent = "Turn on";
     btn.onclick = () => change(site.prefix + "enabled", true);
@@ -68,13 +68,40 @@ function buildTabs() {
   selectTab(UNSCROLL_SCHEMA[saved] ? saved : "youtube");
 }
 
+// The menu remembers the open tab and how far down each tab was scrolled.
+const scroller = () => document.documentElement.classList.contains("popup")
+  ? document.querySelector("main") : document.scrollingElement;
+let currentTab = null;
+function scrollMemory() {
+  try { return JSON.parse(localStorage.getItem("unscroll-scroll")) || {}; } catch { return {}; }
+}
+function rememberScroll() {
+  if (!currentTab) return;
+  const mem = scrollMemory();
+  mem[currentTab] = Math.round(scroller().scrollTop);
+  try { localStorage.setItem("unscroll-scroll", JSON.stringify(mem)); } catch {}
+}
 function selectTab(id) {
+  rememberScroll();
   try { localStorage.setItem("unscroll-tab", id); } catch {}
   for (const t of document.querySelectorAll("#tabs button"))
     t.setAttribute("aria-selected", String(t.dataset.panel === id));
   for (const p of document.querySelectorAll("#panels > div"))
     p.hidden = p.id !== "panel-" + id;
-  document.querySelector("main").scrollTop = 0;
+  currentTab = id;
+  const y = scrollMemory()[id] || 0;
+  const apply = () => { scroller().scrollTop = y; };
+  apply();
+  requestAnimationFrame(apply);
+  setTimeout(apply, 60);
+}
+{
+  let t;
+  const onScroll = () => { clearTimeout(t); t = setTimeout(rememberScroll, 120); };
+  document.querySelector("main").addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("pagehide", rememberScroll);
+  document.addEventListener("visibilitychange", rememberScroll);
 }
 
 function buildSection(sec) {
@@ -89,7 +116,7 @@ function buildSection(sec) {
 
 function buildRow(item) {
   const row = document.createElement("div");
-  row.className = "row" + (item.coveredBy ? " child" : "");
+  row.className = "row" + (item.coveredBy || item.needs ? " child" : "");
   row.dataset.key = item.key;
 
   const text = document.createElement("div");
@@ -142,12 +169,13 @@ function refresh() {
     const masterPinned = item.master && settings[item.key] === true && siteHasLocks(site);
     const isLocked = !!locks[item.key] || masterPinned;
     const covered = !siteOff && item.coveredBy && settings[item.coveredBy] === true;
+    const needsOff = !siteOff && !covered && item.needs && settings[item.needs] !== true;
 
     if (control.type === "checkbox") control.checked = settings[item.key] === true;
     else control.value = settings[item.key];
 
-    control.disabled = isLocked || covered || siteOff;
-    row.classList.toggle("covered", !!(covered || siteOff));
+    control.disabled = isLocked || covered || siteOff || needsOff;
+    row.classList.toggle("covered", !!(covered || siteOff || needsOff));
     row.classList.toggle("master", !!item.master);
     lockBtn.classList.toggle("locked", !!locks[item.key]);
     lockBtn.hidden = masterPinned && !locks[item.key];
@@ -158,7 +186,8 @@ function refresh() {
     note.textContent = locks[item.key] ? "Locked."
       : masterPinned ? `Stays on while any ${site.title} setting is locked.`
       : siteOff ? `${site.title} is switched off.`
-      : covered ? `Covered by “${byKey[item.coveredBy].label}”.` : "";
+      : covered ? `Covered by “${byKey[item.coveredBy].label}”.`
+      : needsOff ? `Turn on “${byKey[item.needs].label}” to use this.` : "";
   }
 }
 

@@ -43,7 +43,7 @@ html[data-uns-yt_hideposts]:is([data-uns-ytpage="home"], [data-uns-ytpage="subs"
 html[data-uns-yt_hidehomefeed] ytd-browse[page-subtype="home"] :is(#contents, #header, ytd-feed-filter-chip-bar-renderer),
 html[data-uns-yt_hidehomefeed] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer { display: none !important; }
 html[data-uns-yt_hidehomefeed] ytd-browse[page-subtype="home"]::after {
-  content: "Home feed hidden by Rooted — search for what you came here for.";
+  content: "Home feed hidden by Rooted. Search for what you came here for.";
   display: block; padding: 120px 24px; text-align: center;
   font: 500 1.6rem "Roboto", sans-serif; color: var(--yt-spec-text-secondary, #888);
 }
@@ -54,7 +54,7 @@ html[data-uns-yt_hidehomechips][data-uns-ytpage="home"] ytm-browse ytm-feed-filt
 /* mobile home feed */
 html[data-uns-yt_hidehomefeed][data-uns-ytpage="home"] ytm-browse :is(ytm-rich-grid-renderer, ytm-section-list-renderer, ytm-feed-filter-chip-bar-renderer) { display: none !important; }
 html[data-uns-yt_hidehomefeed][data-uns-ytpage="home"] ytm-browse::after {
-  content: "Home feed hidden by Rooted — search for what you came here for.";
+  content: "Home feed hidden by Rooted. Search for what you came here for.";
   display: block; padding: 80px 24px; text-align: center; font-size: 1.5rem; opacity: .6;
 }
 html[data-uns-yt_hidehomeshelves][data-uns-ytpage="home"] ytm-browse ytm-rich-section-renderer { display: none !important; }
@@ -192,7 +192,52 @@ html[data-uns-yt_hidedescription] ytm-slim-video-metadata-section-renderer :is(
   ytm-structured-description-content-renderer, ytm-expandable-video-description-body-renderer) { display: none !important; }
 /* nothing left to expand, so don't show it as clickable */
 html[data-uns-yt_hidedescription] ytd-watch-metadata #description { cursor: default !important; }
+/* Hashtags: the ones after the upload date, in the description, and the row above the title */
+html[data-uns-yt_hidehashtags] ytd-watch-metadata :is(#info, #info-container, #description) a[href^="/hashtag/"],
+html[data-uns-yt_hidehashtags] ytd-watch-metadata #super-title,
+html[data-uns-yt_hidehashtags] ytm-slim-video-metadata-section-renderer a[href^="/hashtag/"] { display: none !important; }
 
 /* ---------- Pinned comments (tagged by youtube.js) ---------- */
 html[data-uns-yt_hidepinned] [uns-pinned],
 html[data-uns-yt_hidepinnedads] [uns-pinned="ad"] { display: none !important; }
+
+/* ---------- Sidebar footer / Report history ---------- */
+html[data-uns-yt_hideguidefooter] ytd-guide-renderer #footer { display: none !important; }
+/* (no :has() inside :has(): Firefox rejects the whole rule if one is nested) */
+html[data-uns-yt_hidereporthistory] ytd-guide-entry-renderer:has(a[href*="reporthistory"], a[title="Report history"]),
+html[data-uns-yt_hidereporthistory] ytd-guide-section-renderer[uns-only-rh] { display: none !important; }
+
+/* With the chip bar hidden, YouTube's see-through strip under the top bar
+   (#frosted-glass, sized for top bar + chips) would cover the top of Home,
+   including the Pinned title. Shrink it to just the top bar. */
+html[data-uns-ytpage="home"]:is([data-uns-yt_hidehomechips], [data-uns-yt_hidehomefeed]) #frosted-glass.with-chipbar {
+  height: var(--ytd-masthead-height, 56px) !important;
+}
+
+/* ---------- Channel pictures ---------- */
+html[data-uns-yt_hidechannelpics] :is(.ytLockupMetadataViewModelAvatar, .yt-lockup-metadata-view-model__avatar,
+  yt-lockup-metadata-view-model yt-decorated-avatar-view-model, ad-avatar-view-model, #avatar-link, #avatar-container,
+  ytd-video-renderer #channel-thumbnail, ytd-video-owner-renderer #avatar, ytd-comment-view-model #author-thumbnail,
+  ytd-comment-renderer #author-thumbnail, #author-thumbnail-button, ytd-comment-simplebox-renderer #author-thumbnail,
+  ytd-guide-entry-renderer yt-img-shadow, ytd-mini-guide-entry-renderer yt-img-shadow,
+  ytm-profile-icon, .media-item-avatar, ytm-channel-thumbnail-with-link-renderer, .comment-icon-container ytm-profile-icon
+):not(#masthead *, ytd-masthead *, ytm-mobile-topbar-renderer *) { display: none !important; }
+
+/* ---------- Limit recommended videos (youtube.js tags what is past the limit) ---------- */
+html[data-uns-yt_limithome]:not([data-uns-yt_hidehomefeed]) ytd-browse[page-subtype="home"] ytd-rich-grid-renderer > #contents > [uns-over],
+html[data-uns-yt_limithome]:not([data-uns-yt_hidehomefeed])[data-uns-ytpage="home"] ytm-browse ytm-rich-grid-renderer > .rich-grid-renderer-contents > [uns-over] { display: none !important; }
+.uns-limit-note {
+  flex: 0 0 100%; width: 100%; grid-column: 1 / -1; box-sizing: border-box; text-align: center;
+  padding: 24px 16px 48px; font: 400 14px/20px "Roboto", "Arial", sans-serif; color: var(--yt-spec-text-secondary, #aaa);
+}
+html:not([data-uns-yt_limithome]) .uns-limit-note { display: none; }
+
+/* ---------- Ads and self-promotion in the description (ytdesc.js) ---------- */
+[uns-desc-orig] { display: none !important; }
+html[data-uns-yt_hidedescads] [uns-desc-ad],
+html[data-uns-yt_hidedescpromos] [uns-desc-promo] { display: none !important; }
+html[data-uns-yt_hidehowmade] ytd-watch-metadata :is(how-this-was-made-section-view-model, ytd-how-this-was-made-section-renderer),
+html[data-uns-yt_hidehowmade] ytm-slim-video-metadata-section-renderer how-this-was-made-section-view-model { display: none !important; }
+
+/* ---------- GIFs in comments (youtube.js tags them) ---------- */
+html[data-uns-yt_hidecommentgifs] :is([uns-gif], [uns-gif-only]) { display: none !important; }

@@ -262,6 +262,7 @@
     // restore everything first, then re-hide what's wanted (cheap: a few dozen nodes)
     for (const el of hiddenBySearch) if (el.isConnected) el.style.removeProperty("display");
     hiddenBySearch.clear();
+    applyTypeaheadRules();
     if (!wanted.size) return;
 
     for (const host of document.querySelectorAll("reddit-search-large, faceplate-search-input, search-dynamic-id-cache-controller")) {
@@ -271,7 +272,10 @@
         for (const el of root.querySelectorAll("*")) {
           const own = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join("").trim();
           const key = sectionOf(own, el.id);
-          if (key) headings.push({ el, key });
+          // Only headings in the empty-search list; Reddit keeps an old hidden
+          // "Recent" heading around while you type, which must not take the
+          // typing suggestions down with it.
+          if (key && el.closest("#reddit-trending-searches-partial-container")) headings.push({ el, key });
         }
         const others = h => headings.filter(x => x !== h).map(x => x.el);
         for (const h of headings) {
@@ -281,6 +285,7 @@
           let block = h.el;
           // Never grow into the part holding the search box itself.
           while (block.parentElement && !others(h).some(o => block.parentElement.contains(o)) &&
+                 !block.parentElement.matches("#reddit-trending-searches-partial-container, #search-dropdown-results-container") &&
                  !block.parentElement.querySelector("input, textarea, form")) block = block.parentElement;
           hideEl(block);
           // Flat layout (heading and items as siblings): hide following siblings
@@ -290,6 +295,46 @@
             hideEl(sib);
           }
         }
+      }
+    }
+  }
+
+  // While typing, Reddit shows one flat list (ul#reddit-typeahead-results-partial-container)
+  // where each suggestion is marked only by its icon: clock = your recent searches,
+  // trend = trending, search = suggested search; communities have no icon. A style inside the shadow root
+  // hides recent/trending ones; host attributes switch the rules on and off.
+  const TYPEAHEAD_CSS = `
+    :host([uns-hide-recent]) li:has(svg[icon-name="clock"]),
+    :host([uns-hide-trending]) li:has(svg[icon-name="trend"]),
+    :host([uns-hide-trending]) li:has(svg[icon-name="trending"]),
+    :host([uns-hide-suggested]) li:has(svg[icon-name="search"]),
+    :host([uns-hide-communities]) li[data-testid="search-sdui-typeahead-suggestion"] { display: none !important; }
+  `;
+  function applyTypeaheadRules() {
+    const s = S();
+    for (const host of document.querySelectorAll("reddit-search-large")) {
+      const root = host.openOrClosedShadowRoot || host.shadowRoot;
+      if (root && !root.querySelector("style[data-unscroll-typeahead]")) {
+        const st = document.createElement("style");
+        st.setAttribute("data-unscroll-typeahead", "");
+        st.textContent = TYPEAHEAD_CSS;
+        root.appendChild(st);
+      }
+      const hideRecent = !!(s.rd_hideSearchRecent && !s.rd_hideSearch);
+      const hideTrending = !!(s.rd_hideTrending && !s.rd_hideSearch);
+      const hideSuggested = !!(s.rd_hideSearchSuggestions && !s.rd_hideSearch);
+      host.toggleAttribute("uns-hide-suggested", hideSuggested);
+      const hideCommunities = !!(s.rd_hideSuggestedCommunities && !s.rd_hideSearch);
+      host.toggleAttribute("uns-hide-communities", hideCommunities);
+      host.toggleAttribute("uns-hide-recent", hideRecent);
+      host.toggleAttribute("uns-hide-trending", hideTrending);
+      // Same thing directly on the items (works even if :host()/:has() styles don't apply).
+      if (!root) continue;
+      for (const li of root.querySelectorAll("#reddit-typeahead-results-partial-container li")) {
+        const icon = li.querySelector("svg[icon-name]")?.getAttribute("icon-name") || "";
+        const community = li.getAttribute("data-testid") === "search-sdui-typeahead-suggestion";
+        if ((hideRecent && icon === "clock") || (hideTrending && /^trend(ing)?$/.test(icon)) ||
+            (hideSuggested && icon === "search") || (hideCommunities && community)) hideEl(li);
       }
     }
   }

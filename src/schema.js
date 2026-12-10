@@ -5,7 +5,7 @@
  *  key        storage key; toggles become <html data-uns-KEY> attributes the CSS keys off
  *  type       "toggle" (default) | "number" | "select"
  *  master     site-wide on/off switch; when off, every other setting for that site is inactive
- *  coveredBy  parent toggle that already hides everything this one does —
+ *  coveredBy  parent toggle that already hides everything this one does;
  *             while the parent is on, this row is greyed out (Unhook-style)
  */
 var UNSCROLL_SCHEMA = {
@@ -34,6 +34,9 @@ var UNSCROLL_SCHEMA = {
           { key: "yt_hideHomeFeed", label: "Hide the recommended feed on Home", desc: "Home becomes a blank page with just the search bar.", default: false },
           { key: "yt_hideHomeChips", label: "Hide the topic chip bar", desc: "The 'All / Music / Gaming…' row at the top of Home.", default: true, coveredBy: "yt_hideHomeFeed" },
           { key: "yt_hideHomeShelves", label: "Hide extra shelves", desc: "Breaking news, Playables, 'Explore more topics' and other inserted rows.", default: true, coveredBy: "yt_hideHomeFeed" },
+          { key: "yt_limitHome", label: "Limit recommended videos", desc: "Home shows only a few rows of recommendations and stops loading more as you scroll.", default: true, coveredBy: "yt_hideHomeFeed" },
+          { key: "yt_limitHomeRows", type: "select", label: "Rows to show", desc: "How many rows of recommended videos Home keeps. On a phone you get the same number of videos a computer shows in these rows.", default: "3", needs: "yt_limitHome",
+            options: [["1", "1 row"], ["2", "2 rows"], ["3", "3 rows"], ["4", "4 rows"], ["5", "5 rows"]] },
           { key: "yt_gridColumns", type: "select", label: "Videos per row", desc: "Home, Subscriptions and channel grids (desktop only).", default: "auto",
             options: [["auto", "YouTube default"], ["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"], ["7", "7"]] }
         ]
@@ -46,12 +49,24 @@ var UNSCROLL_SCHEMA = {
           { key: "yt_disableAutoplay", label: "Turn off autoplay", desc: "Switches the autoplay toggle off each time a video loads.", default: true },
           { key: "yt_hideComments", label: "Hide comments", default: false },
           { key: "yt_hidePinned", label: "Hide pinned comment", desc: "Removes the pinned comment on every video.", default: false, coveredBy: "yt_hideComments" },
-          { key: "yt_hidePinnedAds", label: "Hide pinned sponsor comments (experimental)", desc: "Hides the pinned comment only when it reads like an ad: promo codes, \"sponsored by\", discounts, or a link with sales wording.", default: true, coveredBy: "yt_hidePinned" },
+          { key: "yt_hidePinnedAds", label: "Hide pinned sponsor comments (experimental)", desc: "Hides the pinned comment when it links somewhere outside YouTube or reads like an ad (promo codes, \"sponsored by\", discounts).", default: true, coveredBy: "yt_hidePinned" },
+          { key: "yt_hideCommentGifs", label: "Hide GIFs in comments", desc: "GIFs and pictures in comments. A comment that is only a GIF is hidden whole.", default: true, coveredBy: "yt_hideComments" },
           { key: "yt_hideLiveChat", label: "Hide live chat", default: false },
           { key: "yt_hideMerch", label: "Hide merch, tickets and offers", default: true },
-          { key: "yt_hideDescription", label: "Hide the description", desc: "The description text and everything under \"…more\". The full view count and upload date stay.", default: true },
+          { key: "yt_hideDescription", label: "Hide the description", desc: "The description text and everything under \"…more\". The full view count and upload date stay.", default: false },
+          { key: "yt_hideHashtags", label: "Hide hashtags", desc: "The #tags after the upload date and above the title.", default: true },
+          { key: "yt_hideDescAds", label: "Hide ads in the description", desc: "Sponsor lines with discount codes, deals and affiliate links, and \"Sponsor\" chapters.", default: true, coveredBy: "yt_hideDescription" },
+          { key: "yt_hideDescPromos", label: "Hide self-promotion in the description", desc: "Lines pointing to the creator's TikTok, Instagram, Twitch, newsletter, merch or Patreon, and the social buttons under the description.", default: true, coveredBy: "yt_hideDescription" },
+          { key: "yt_hideHowMade", label: "Hide \"How this was made\"", desc: "The section under the description about auto-dubbing, AI use and altered content.", default: true },
           { key: "yt_hideMembersFirst", label: "Hide 'Members first' and hype labels", desc: "The membership and hype-points tags in the views/date line.", default: true },
           { key: "yt_nonStop", label: "Auto-dismiss 'Video paused. Continue watching?'", desc: "Clicks the prompt for you and resumes playback (YoutubeNonStop).", default: true }
+        ]
+      },
+      {
+        title: "Pinned videos",
+        items: [
+          { key: "yt_pins", label: "Show pinned videos on Home", desc: "Videos, playlists and courses you pin appear in a row at the top of Home, even when the Home feed is hidden.", default: true },
+          { key: "yt_pinButtons", label: "Show the Pin button", desc: "A Pin button next to Like while you're watching a video, and next to Save on playlist and course pages.", default: true }
         ]
       },
       {
@@ -70,7 +85,9 @@ var UNSCROLL_SCHEMA = {
         items: [
           { key: "yt_hideExplore", label: "Hide Explore section in the sidebar", desc: "Trending, Music, Gaming, News, Sports and so on.", default: true },
           { key: "yt_hideMoreFromYT", label: "Hide 'More from YouTube' in the sidebar", default: true },
-          { key: "yt_hideNotifications", label: "Hide the notification bell", default: false },
+          { key: "yt_hideNotifications", label: "Hide the notification bell", default: true },
+          { key: "yt_hideGuideFooter", label: "Hide the sidebar footer links", desc: "About, Press, Copyright, Terms, Privacy and the rest at the bottom of the sidebar.", default: true },
+          { key: "yt_hideReportHistory", label: "Hide Report history", desc: "The Report history entry in the sidebar.", default: true },
           { key: "yt_hideSearchShelves", label: "Hide inserted rows in search results", desc: "'People also watched', 'For you', 'Previously watched' and similar.", default: true },
           { key: "yt_hideWatched", label: "Hide videos you've already started", desc: "Anything with a red progress bar under the thumbnail.", default: false }
         ]
@@ -81,6 +98,7 @@ var UNSCROLL_SCHEMA = {
           { key: "yt_monochrome", label: "Monochrome YouTube", desc: "The whole page in grayscale, videos included.", default: false },
           { key: "yt_grayscaleThumbs", label: "Grayscale thumbnails", desc: "Takes the colour out of thumbnails; they regain colour on hover.", default: false, coveredBy: "yt_monochrome" },
           { key: "yt_hideViewCounts", label: "Hide view counts", desc: "On videos, in grids, search, the sidebar and \"watching now\" on streams.", default: false },
+          { key: "yt_hideChannelPics", label: "Hide channel pictures", desc: "Profile pictures next to videos, under the player, in comments and in the sidebar. Your own account picture stays.", default: false },
           { key: "yt_hideLikeCounts", label: "Hide like counts", desc: "The number on the Like button and on comments. The buttons still work.", default: false }
         ]
       }
@@ -144,9 +162,12 @@ var UNSCROLL_SCHEMA = {
         title: "Search",
         items: [
           { key: "rd_hideSearch", label: "Hide the search bar", default: false },
-          { key: "rd_hideSearchRecent", label: "Hide Recent searches", desc: "Your recent searches and visited communities in the search dropdown.", default: true, coveredBy: "rd_hideSearch" },
-          { key: "rd_hideTrending", label: "Hide Trending searches", desc: "The 'Trending' list in the search dropdown.", default: true, coveredBy: "rd_hideSearch" },
-          { key: "rd_hideTrendingCommunities", label: "Hide Trending Communities", desc: "The 'Trending Communities' list in the search dropdown.", default: true, coveredBy: "rd_hideSearch" }
+          { key: "rd_hideSearchRecent", label: "Hide Recent searches", desc: "Your recent searches in the search dropdown, including while you type.", default: true, coveredBy: "rd_hideSearch" },
+          { key: "rd_hideTrending", label: "Hide Trending searches", desc: "Trending searches in the search dropdown, including while you type.", default: true, coveredBy: "rd_hideSearch" },
+          { key: "rd_hideSearchSuggestions", label: "Hide suggested searches", desc: "The suggestions with a magnifier icon that appear while you type. Community results stay.", default: false, coveredBy: "rd_hideSearch" },
+          { key: "rd_hideSuggestedCommunities", label: "Hide suggested communities", desc: "The r/ communities that appear while you type.", default: false, coveredBy: "rd_hideSearch" },
+          { key: "rd_hideTrendingCommunities", label: "Hide Trending Communities", desc: "The 'Trending Communities' list in the search dropdown.", default: true, coveredBy: "rd_hideSearch" },
+          { key: "rd_hideAnswers", label: "Hide Reddit Answers (AI)", desc: "The AI summary at the top of search results and the Ask tab.", default: true }
         ]
       },
       {
@@ -208,11 +229,11 @@ function unscrollDefaults() {
 
 /*
  * Storage layout
- *   storage.sync  settings          — follows you between computers via Firefox Sync
- *   storage.local locks             — { key: { v: lockedValue } }, this computer only, so a
+ *   storage.sync  settings          : follows you between computers via Firefox Sync
+ *   storage.local locks             : { key: { v: lockedValue } }, this computer only, so a
  *                                     reinstall still clears them; locked values always win
  *                                     over anything synced from another computer
- *   storage.local vsSpeed           — last video speed (per computer)
+ *   storage.local vsSpeed           : last video speed (per computer)
  */
 async function unscrollLoadSettings() {
   let synced;

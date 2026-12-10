@@ -14,10 +14,11 @@ Rooted is fully open source under the MIT license, and all of its code is readab
 
 ## Privacy
 
-Rooted collects no data and makes no network requests. It has one permission, `storage`, for your settings. It only runs on youtube.com and reddit.com.
+Rooted collects no data and never contacts any server of its own. It has one permission, `storage`, for your settings. It only runs on youtube.com and reddit.com.
 
-* Settings sync between your computers through Firefox Sync (`storage.sync`) and can be exported to a JSON file.
-* Locks and your last video speed stay on the device (`storage.local`).
+* Settings and pinned videos sync between your computers through Firefox Sync (`storage.sync`). Settings can be exported to a JSON file.
+* Locks, your last video speed and the channel pictures of pinned videos stay on the device (`storage.local`).
+* The Pinned row on YouTube Home shows thumbnails and channel pictures from YouTube's own image servers (`i.ytimg.com`, `yt3.ggpht.com`), the same places YouTube loads them from.
 * A copy of your on/off settings is cached in the page's own `localStorage` so hidden elements don't flash on load. It contains only your toggle choices.
 
 ## Running from source
