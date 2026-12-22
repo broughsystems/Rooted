@@ -1,7 +1,6 @@
 /* Settings page, generated from UNSCROLL_SCHEMA.
-   Settings live in storage.sync, locks in storage.local (see schema.js). */
+   Settings live in storage.sync (see schema.js). */
 let settings = {};
-let locks = {};
 
 const $ = s => document.querySelector(s);
 const allItems = Object.values(UNSCROLL_SCHEMA).flatMap(site => site.sections.flatMap(s => s.items));
@@ -10,22 +9,16 @@ const siteOf = key => Object.values(UNSCROLL_SCHEMA).find(s => key.startsWith(s.
 const isPopup = location.search.includes("popup");
 // html.popup / html.mobile classes are set early by init.js
 
-// The master switch stays on while any of its site's settings are locked,
-// otherwise it would be a way around the lock.
-const siteHasLocks = site => Object.keys(locks).some(k => locks[k] && k.startsWith(site.prefix) && k !== site.prefix + "enabled");
-
 async function load() {
   const stored = await unscrollLoadSettings();
   settings = Object.assign(unscrollDefaults(), stored || {});
-  locks = await unscrollLoadLocks(settings);
-  unscrollApplyLocks(settings, locks);
-  await browser.storage.local.set({ locks }); // normalise old lock format
+  // Locks were removed in 1.3.0; clear any left over from older versions.
+  try { browser.storage.local.remove("locks").catch(() => {}); } catch {}
   // Persist defaults on first run so content scripts and this page agree.
   if (!stored) await unscrollSaveSettings(settings);
 }
 
 const save = () => unscrollSaveSettings(settings);
-const saveLocks = () => browser.storage.local.set({ locks });
 
 function flash(msg) {
   const el = $("#status");
@@ -35,19 +28,47 @@ function flash(msg) {
 }
 
 // ---------- rendering -------------------------------------------------------
+// Top row: one tab per group (e.g. Distraction control) or standalone site
+// (Video speed, Volume). A group's tab shows a second row with its sites.
+const topOf = id => UNSCROLL_SCHEMA[id].group ? "group-" + UNSCROLL_SCHEMA[id].group : id;
+const lastSub = {};
+function lastInGroup(group) {
+  let id = lastSub[group] || null;
+  if (!id) try { id = localStorage.getItem("unscroll-sub-" + group); } catch {}
+  if (id && UNSCROLL_SCHEMA[id]?.group === group) return id;
+  return Object.keys(UNSCROLL_SCHEMA).find(k => UNSCROLL_SCHEMA[k].group === group);
+}
 function buildTabs() {
   const nav = $("#tabs");
+  const sub = $("#subtabs");
   const panels = $("#panels");
   let saved = "youtube";
   try { saved = localStorage.getItem("unscroll-tab") || "youtube"; } catch {}
 
+  const tabButton = (text, top, onclick) => {
+    const b = document.createElement("button");
+    b.textContent = text;
+    b.setAttribute("role", "tab");
+    b.dataset.top = top;
+    b.onclick = onclick;
+    return b;
+  };
+  const addedGroups = new Set();
   for (const [id, site] of Object.entries(UNSCROLL_SCHEMA)) {
-    const tab = document.createElement("button");
-    tab.textContent = site.title;
-    tab.setAttribute("role", "tab");
-    tab.dataset.panel = id;
-    tab.onclick = () => selectTab(id);
-    nav.appendChild(tab);
+    if (site.group) {
+      if (!addedGroups.has(site.group)) {
+        addedGroups.add(site.group);
+        const g = site.group;
+        nav.appendChild(tabButton(UNSCROLL_GROUPS[g]?.title || g, "group-" + g, () => selectTab(lastInGroup(g))));
+      }
+      const sb = tabButton(site.title, "group-" + site.group, () => selectTab(id));
+      sb.dataset.panel = id;
+      sub.appendChild(sb);
+    } else {
+      const tb = tabButton(site.title, id, () => selectTab(id));
+      tb.dataset.panel = id;
+      nav.appendChild(tb);
+    }
 
     const panel = document.createElement("div");
     panel.id = "panel-" + id;
@@ -84,8 +105,18 @@ function rememberScroll() {
 function selectTab(id) {
   rememberScroll();
   try { localStorage.setItem("unscroll-tab", id); } catch {}
+  const top = topOf(id);
+  const group = UNSCROLL_SCHEMA[id].group;
+  if (group) { lastSub[group] = id; try { localStorage.setItem("unscroll-sub-" + group, id); } catch {} }
   for (const t of document.querySelectorAll("#tabs button"))
+    t.setAttribute("aria-selected", String(t.dataset.top === top));
+  // second row: only the open group's sites
+  const sub = $("#subtabs");
+  sub.hidden = !group;
+  for (const t of sub.querySelectorAll("button")) {
+    t.hidden = t.dataset.top !== top;
     t.setAttribute("aria-selected", String(t.dataset.panel === id));
+  }
   for (const p of document.querySelectorAll("#panels > div"))
     p.hidden = p.id !== "panel-" + id;
   currentTab = id;
@@ -128,7 +159,23 @@ function buildRow(item) {
   row.appendChild(text);
 
   let control;
-  if (item.type === "select") {
+  if (item.type === "range") {
+    // slider with its value beside it; saved when you let go
+    const wrap = document.createElement("div");
+    wrap.className = "range";
+    control = document.createElement("input");
+    control.type = "range";
+    control.min = item.min; control.max = item.max; control.step = item.step;
+    control.setAttribute("aria-label", item.label);
+    const out = document.createElement("output");
+    out.className = "range-value";
+    control.oninput = () => { out.textContent = control.value + (item.unit || ""); };
+    control.onchange = () => change(item.key, Number(control.value));
+    out.title = "Double-click to reset";
+    out.ondblclick = () => { if (!control.disabled) { control.value = item.default; control.oninput(); control.onchange(); } };
+    wrap.append(control, out);
+    row.appendChild(wrap);
+  } else if (item.type === "select") {
     control = document.createElement("select");
     for (const [v, l] of item.options) control.add(new Option(l, v));
     control.onchange = () => change(item.key, control.value);
@@ -146,12 +193,6 @@ function buildRow(item) {
     row.appendChild(wrap);
   }
   control.classList.add("control");
-
-  const lock = document.createElement("button");
-  lock.className = "lock";
-  lock.textContent = "🔒";
-  lock.onclick = () => requestLock(item);
-  row.appendChild(lock);
   return row;
 }
 
@@ -162,98 +203,37 @@ function refresh() {
   for (const row of document.querySelectorAll(".row")) {
     const item = byKey[row.dataset.key];
     const control = row.querySelector(".control");
-    const lockBtn = row.querySelector(".lock");
     const site = siteOf(item.key);
     const masterKey = site.prefix + "enabled";
     const siteOff = !item.master && settings[masterKey] === false;
-    const masterPinned = item.master && settings[item.key] === true && siteHasLocks(site);
-    const isLocked = !!locks[item.key] || masterPinned;
     const covered = !siteOff && item.coveredBy && settings[item.coveredBy] === true;
     const needsOff = !siteOff && !covered && item.needs && settings[item.needs] !== true;
 
     if (control.type === "checkbox") control.checked = settings[item.key] === true;
     else control.value = settings[item.key];
+    if (control.type === "range") control.oninput();
 
-    control.disabled = isLocked || covered || siteOff || needsOff;
+    control.disabled = covered || siteOff || needsOff;
     row.classList.toggle("covered", !!(covered || siteOff || needsOff));
     row.classList.toggle("master", !!item.master);
-    lockBtn.classList.toggle("locked", !!locks[item.key]);
-    lockBtn.hidden = masterPinned && !locks[item.key];
-    lockBtn.title = isLocked ? "Locked until the extension is reinstalled" : "Lock this setting";
-    lockBtn.setAttribute("aria-label", lockBtn.title);
 
     const note = row.querySelector(".note");
-    note.textContent = locks[item.key] ? "Locked."
-      : masterPinned ? `Stays on while any ${site.title} setting is locked.`
-      : siteOff ? `${site.title} is switched off.`
+    note.textContent = siteOff ? `${site.title} is switched off.`
       : covered ? `Covered by “${byKey[item.coveredBy].label}”.`
       : needsOff ? `Turn on “${byKey[item.needs].label}” to use this.` : "";
   }
 }
 
 async function change(key, value) {
-  const site = siteOf(key);
-  if (locks[key] || (byKey[key].master && value === false && siteHasLocks(site))) { refresh(); return; }
   settings[key] = value;
   await save();
   refresh();
   flash("Saved");
 }
 
-// ---------- locking ---------------------------------------------------------
-function confirmLock(title, body) {
-  const dlg = $("#confirm");
-  const input = $("#confirmInput");
-  const ok = $("#confirmOk");
-  $("#confirmTitle").textContent = title;
-  $("#confirmBody").textContent = body;
-  input.value = "";
-  ok.disabled = true;
-  dlg.returnValue = "";
-  input.oninput = () => (ok.disabled = input.value.trim().toLowerCase() !== "lock");
-  return new Promise(resolve => {
-    dlg.onclose = () => resolve(dlg.returnValue === "ok");
-    dlg.showModal();
-    input.focus();
-  });
-}
-
-function describe(item) {
-  const v = settings[item.key];
-  if (item.type === "select") return item.options.find(o => o[0] === v)?.[1] ?? v;
-  return v ? "on" : "off";
-}
-
-async function requestLock(item) {
-  if (locks[item.key]) return;
-  const ok = await confirmLock(
-    "Lock this setting?",
-    `“${item.label}” will stay ${describe(item)} until you remove and reinstall Rooted.`
-  );
-  if (!ok) return;
-  locks[item.key] = { v: settings[item.key] };
-  await saveLocks();
-  refresh();
-  flash("Locked");
-}
-
-$("#lockOn").onclick = async () => {
-  const targets = allItems.filter(i => settings[i.key] === true && !locks[i.key]);
-  if (!targets.length) return flash("Nothing new to lock");
-  const ok = await confirmLock(
-    `Lock ${targets.length} setting${targets.length > 1 ? "s" : ""}?`,
-    "Every toggle that's currently on will stay on until you remove and reinstall Rooted."
-  );
-  if (!ok) return;
-  for (const t of targets) locks[t.key] = { v: settings[t.key] };
-  await saveLocks();
-  refresh();
-  flash("Locked");
-};
-
 $("#reset").onclick = async () => {
   const d = unscrollDefaults();
-  for (const k of Object.keys(d)) if (!locks[k]) settings[k] = d[k];
+  for (const k of Object.keys(d)) settings[k] = d[k];
   await save();
   refresh();
   flash("Defaults restored");
@@ -262,16 +242,15 @@ $("#reset").onclick = async () => {
 // Keep in sync if settings change in another tab.
 // Keep in sync with other tabs and with changes synced from other computers.
 browser.storage.onChanged.addListener(async changes => {
-  if (!changes.settings && !changes.locks) return;
+  if (!changes.settings) return;
   settings = Object.assign(unscrollDefaults(), (await unscrollLoadSettings()) || {});
-  locks = await unscrollLoadLocks(settings);
-  unscrollApplyLocks(settings, locks);
   refresh();
 });
 
 // ---------- export / import --------------------------------------------------
-$("#export").onclick = () => {
-  const blob = new Blob([JSON.stringify({ unscroll: 1, settings }, null, 2)], { type: "application/json" });
+$("#export").onclick = async () => {
+  const ytPins = await unscrollLoadPins();
+  const blob = new Blob([JSON.stringify({ unscroll: 1, settings, ytPins }, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "rooted-settings.json";
@@ -289,11 +268,19 @@ $("#importFile").onchange = async e => {
     const data = JSON.parse(await file.text());
     const incoming = data && data.settings;
     if (!incoming || typeof incoming !== "object") throw new Error("not a Rooted settings file");
-    // only known keys, with the right type; locked settings keep their value
+    // only known keys, with the right type
     for (const [k, v] of Object.entries(incoming)) {
       const item = byKey[k];
-      if (!item || locks[k]) continue;
-      if (item.type === "select" ? item.options.some(o => o[0] === v) : typeof v === "boolean") settings[k] = v;
+      if (!item) continue;
+      const valid = item.type === "select" ? item.options.some(o => o[0] === v)
+        : item.type === "range" ? typeof v === "number" && v >= item.min && v <= item.max
+        : typeof v === "boolean";
+      if (valid) settings[k] = v;
+    }
+    // pinned videos, from files exported by 1.3.0 or later
+    if (Array.isArray(data.ytPins)) {
+      const pins = data.ytPins.filter(p => p && typeof p.id === "string" && /^[\w-]{5,64}$/.test(p.id)).slice(0, 40);
+      await unscrollSavePins(pins);
     }
     await save();
     refresh();

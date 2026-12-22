@@ -41,7 +41,7 @@
 #uns-pins yt-thumbnail-view-model > .ytThumbnailViewModelImage, #uns-pins yt-thumbnail-view-model :is(img, canvas) {
   display: block; width: 100% !important; height: 100% !important; object-fit: cover;
 }
-#uns-pins .uns-body { display: flex; gap: 12px; padding-top: 12px; align-items: flex-start; }
+#uns-pins .uns-body { display: flex; gap: var(--uns-meta-gap, 12px); padding-top: 12px; align-items: flex-start; }
 #uns-pins .uns-avatar { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
 html[data-uns-yt_hidechannelpics] #uns-pins .uns-avatar { display: none; }
 #uns-pins .uns-meta { display: block !important; flex: 1; min-width: 0; padding: 0 !important; margin: 0 !important; }
@@ -59,12 +59,12 @@ html[data-uns-yt_hidechannelpics] #uns-pins .uns-avatar { display: none; }
   color: var(--yt-spec-text-primary, #f1f1f1) !important; text-decoration: none !important; font: inherit;
 }
 #uns-pins .uns-channel {
-  display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; margin-top: 4px;
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; margin-top: 0;
   font-size: var(--uns-channel-size, 14px); font-weight: var(--uns-channel-weight, 400);
   line-height: var(--uns-channel-lh, 20px); font-family: var(--uns-channel-family, "Roboto", "Arial", sans-serif);
   color: var(--yt-spec-text-secondary, #aaa);
 }
-#uns-pins .uns-channel-name { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#uns-pins .uns-channel-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #uns-pins .uns-views { display: inline-flex; align-items: center; gap: 2px; }
 #uns-pins .uns-play { display: inline-flex; }
 #uns-pins .uns-play svg { width: 14px; height: 14px; }
@@ -110,3 +110,7 @@ html[data-uns-yt_hideviewcounts] #uns-pins .uns-views { display: none; }
 .uns-pin-panel:hover { background: var(--yt-spec-badge-chip-background, rgba(255,255,255,.1)); }
 .uns-pin-panel.uns-pinned { background: #2f7d5b; color: #fff; }
 .uns-pin-panel svg { width: 20px; height: 20px; }
+
+/* hidden until its size is measured the first time (see applyCachedLayout) */
+#uns-pins.uns-measuring { opacity: 0; }
+#uns-pins { transition: opacity .12s ease; }

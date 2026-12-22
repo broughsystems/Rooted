@@ -54,7 +54,8 @@
   // Keeps the first N rows of the feed. Everything after them, including
   // YouTube's "load more" spinner, is tagged [uns-over] and hidden, so scrolling
   // down never fetches more videos.
-  function limitHome() {
+  let limitSig = "";
+  function limitHome(force = false) {
     // desktop (ytd-) and the mobile site used by Firefox on Android (ytm-)
     const grid = document.querySelector('ytd-browse[page-subtype="home"] ytd-rich-grid-renderer') ||
                  (location.hostname.startsWith("m.") ? document.querySelector("ytm-browse ytm-rich-grid-renderer") : null);
@@ -177,7 +178,8 @@
     ["other", /^(download|clip|thanks|hype)\b/i]
   ];
   const BTN_STOP = "ytd-video-owner-renderer, #upload-info, ytd-channel-name, #top-level-buttons-computed, #flexible-item-buttons, ytd-menu-renderer, #actions, #actions-inner, #owner, ytd-watch-metadata, ytm-slim-video-action-bar-renderer, ytm-slim-owner-renderer, yt-page-header-view-model, #channel-header, .slim-video-action-bar-actions, yt-flexible-actions-view-model";
-  const ACTION_AREAS = "ytd-watch-metadata #actions, ytd-watch-metadata #owner, ytm-slim-video-action-bar-renderer, ytm-slim-owner-renderer, yt-page-header-view-model, #channel-header";
+  const ACTION_AREAS = "ytd-watch-metadata #actions, ytd-watch-metadata #owner, ytm-slim-video-action-bar-renderer, ytm-slim-owner-renderer, " +
+    "ytm-slim-video-metadata-section-renderer, ytm-watch [class*='ActionBar'], ytm-watch [class*='action-bar'], yt-page-header-view-model, #channel-header";
 
   // True when `box` contains nothing but `btn`: no other buttons, links,
   // images or text (so e.g. the channel avatar/name box is never hidden).
@@ -189,9 +191,11 @@
 
   function markWatchButtons() {
     for (const area of document.querySelectorAll(ACTION_AREAS)) {
-      for (const btn of area.querySelectorAll("button[aria-label], a[aria-label]")) {
+      // the mobile site often gives buttons visible text but no aria-label
+      for (const btn of area.querySelectorAll("button, a[aria-label], a[role='button']")) {
         if (btn.closest("segmented-like-dislike-button-view-model, like-button-view-model, dislike-button-view-model")) continue;
-        const label = (btn.getAttribute("aria-label") || btn.textContent || "").trim();
+        const label = (btn.getAttribute("aria-label") || btn.textContent || "").replace(/\s+/g, " ").trim();
+        if (!label || label.length > 40) continue;
         const group = BTN_GROUPS.find(([, re]) => re.test(label))?.[0];
         if (!group) continue;
         // Hide the outermost wrapper that holds only this button, so no empty
@@ -258,11 +262,113 @@
   // A sidebar section that holds only "Report history" (signed out) is tagged so
   // it can be hidden whole, with its divider, instead of left empty.
   const RH = 'a[href*="reporthistory"], a[title="Report history"]';
+  // ---- "Experiencing interruptions?" toast, search box, More section -----------
+  const TOASTS = "tp-yt-paper-toast, yt-notification-action-renderer, tp-yt-paper-dialog, yt-snackbar, " +
+    "c3-toast, ytm-snackbar-renderer, ytd-enforcement-message-view-model, [role='alert'], [role='alertdialog']";
+  // Hides the box around one piece of text: the nearest toast/dialog element,
+  // or else the nearest box that floats over the page (fixed position).
+  function hideToastAround(node) {
+    let el = node.nodeType === 1 ? node : node.parentElement;
+    let fallback = null;
+    for (let i = 0; el && i < 12 && !el.matches("body, ytd-app, ytm-app, ytd-popup-container"); i++, el = el.parentElement) {
+      if (el.matches(TOASTS)) { el.setAttribute("uns-interrupt", ""); return; }
+      if (!fallback && el.textContent.length < 300 && getComputedStyle(el).position === "fixed") fallback = el;
+    }
+    if (fallback) fallback.setAttribute("uns-interrupt", "");
+  }
+  const INTERRUPT_RE = /experiencing interruptions/i;
+  function markInterruptions() {
+    for (const t of document.querySelectorAll(TOASTS)) {
+      if (INTERRUPT_RE.test(t.textContent)) hideToastAround(t);
+      else if (t.hasAttribute("uns-interrupt") && t.textContent.trim()) t.removeAttribute("uns-interrupt"); // reused for another message
+    }
+  }
+  // Reacts the moment the words appear, whether YouTube adds a new toast or
+  // swaps the text inside one it already has (which the page watcher misses).
+  Unscroll.whenBody(() => {
+    new MutationObserver(records => {
+      if (!S().yt_hideInterruptions || S().yt_enabled === false) return;
+      for (const r of records) {
+        if (r.type === "characterData") {
+          if (INTERRUPT_RE.test(r.target.data)) hideToastAround(r.target);
+          continue;
+        }
+        for (const n of r.addedNodes) {
+          if (n.nodeType === 3 ? INTERRUPT_RE.test(n.data)
+              : n.nodeType === 1 && n.textContent.length < 2000 && INTERRUPT_RE.test(n.textContent)) {
+            const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+            let hit = n.nodeType === 3 ? n : null;
+            while (!hit && w.nextNode()) if (INTERRUPT_RE.test(w.currentNode.data)) hit = w.currentNode;
+            if (hit) hideToastAround(hit);
+          }
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  // "Search or ask a question" goes back to "Search" while Ask (AI) is hidden.
+  function fixSearchBox() {
+    for (const input of document.querySelectorAll("ytd-masthead input, ytm-searchbox input, input#search, input[name='search_query']")) {
+      const ph = input.getAttribute("placeholder") || "";
+      if (S().yt_hideBtnAsk && S().yt_enabled !== false) {
+        if (/ask/i.test(ph)) { input.dataset.unsPlaceholder = ph; input.setAttribute("placeholder", "Search"); }
+      } else if (input.dataset.unsPlaceholder) {
+        input.setAttribute("placeholder", input.dataset.unsPlaceholder);
+        delete input.dataset.unsPlaceholder;
+      }
+    }
+  }
+  // The sidebar's "More" group (YouTube TV, Labs, Charts, Podcasts, Memberships).
+  // YouTube's markup for it changes, so it is found by its heading text plus the
+  // links it holds, and the smallest box holding both is tagged.
+  const MORE_LINKS = 'a[href*="tv.youtube.com"], a[href^="/new"], a[href*="youtube.com/new"], a[href^="/charts"], ' +
+    'a[href^="/podcasts"], a[href^="/feed/podcasts"], a[href^="/paid_memberships"], a[href*="youtube.com/premium"], ' +
+    'a[href^="/premium"], a[href*="music.youtube.com"], a[href*="youtubekids.com"], a[href*="studio.youtube.com"]';
+  function markMoreSection() {
+    const guide = document.querySelector("ytd-guide-renderer");
+    if (!guide) return;
+    const walker = document.createTreeWalker(guide, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const t = walker.currentNode.textContent.trim();
+      if (!/^more( from youtube)?$/i.test(t)) continue;
+      // Grow to the group: the largest box that doesn't reach into You or
+      // Subscriptions. Works whether the group is open or collapsed (when
+      // collapsed, its links aren't on the page at all).
+      let group = null;
+      for (let box = walker.currentNode.parentElement; box && box !== guide; box = box.parentElement) {
+        if (box.querySelector('a[href^="/feed/subscriptions"], a[href^="/feed/history"], a[href="/"], a[href^="/feed/you"]')) break;
+        group = box;
+        if (box.querySelectorAll(MORE_LINKS).length >= 2) break;
+      }
+      if (group) group.setAttribute("uns-guide-sec", "more");
+    }
+  }
+
+  // "Most relevant" shelf on Subscriptions (and any shelf with that title).
+  function markShelves() {
+    for (const sh of document.querySelectorAll("ytd-rich-section-renderer, ytd-rich-shelf-renderer, ytd-shelf-renderer, ytm-rich-section-renderer, ytm-shelf-renderer")) {
+      const title = (sh.querySelector("#title, #title-text, h2, .shelf-title")?.textContent || "").replace(/\s+/g, " ").trim();
+      sh.toggleAttribute("uns-most-relevant", /^most relevant$/i.test(title));
+    }
+  }
+
+  // Sections are hidden by their title ("Explore", "More from YouTube") or when
+  // every entry in them is already hidden, never just because they contain a
+  // certain link: YouTube sometimes puts the whole sidebar in one section.
   function markGuideSections() {
+    const guide = document.querySelector("ytd-guide-renderer");
+    if (!guide || !guide.getClientRects().length) return;
+    markMoreSection();
     for (const sec of document.querySelectorAll("ytd-guide-section-renderer")) {
-      const entries = sec.querySelectorAll("ytd-guide-entry-renderer");
-      const only = entries.length > 0 && [...entries].every(e => e.querySelector(RH));
+      const entries = [...sec.querySelectorAll("ytd-guide-entry-renderer")];
+      const only = entries.length > 0 && entries.every(e => e.querySelector(RH));
       sec.toggleAttribute("uns-only-rh", only);
+      const title = (sec.querySelector("#guide-section-title")?.textContent || "").replace(/\s+/g, " ").trim();
+      const kind = /^explore$/i.test(title) ? "explore" : /^more from youtube$/i.test(title) ? "more" : null;
+      if (kind) sec.setAttribute("uns-guide-sec", kind);
+      else if (sec.getAttribute("uns-guide-sec") !== "more") sec.removeAttribute("uns-guide-sec");
+      // the browser has already applied the entry rules, so this sees what's left
+      const empty = entries.length > 0 && entries.every(e => getComputedStyle(e).display === "none");
+      sec.toggleAttribute("uns-guide-empty", empty);
     }
   }
 
@@ -396,7 +502,7 @@
   // ---- Wiring ---------------------------------------------------------------
   setPageType();
   redirectIfNeeded();
-  Unscroll.onChange(() => { setPageType(); redirectIfNeeded(); applyColumns(); hideShortsChips(); markViews(); limitHome(); expandedFor = null; expandForFullInfo(); });
+  Unscroll.onChange(() => { setPageType(); redirectIfNeeded(); applyColumns(); hideShortsChips(); markViews(); fixSearchBox(); limitHome(); expandedFor = null; expandForFullInfo(); });
   applyColumns();
 
   document.addEventListener("yt-navigate-finish", () => {
@@ -405,23 +511,28 @@
   });
   Unscroll.onUrlChange(() => { setPageType(); if (!redirectIfNeeded()) autoplayHandledFor = null; });
 
-  setInterval(() => { handleAutoplay(); handleNonStop(); hideShortsChips(); limitHome(); markGifs(); }, 1000);
+  setInterval(() => { handleAutoplay(); handleNonStop(); hideShortsChips(); limitHome(true); markGifs(); markGuideSections(); markInterruptions(); fixSearchBox(); }, 1000);
 
   // Tag buttons as soon as YouTube renders them (MutationObserver callbacks run
   // before paint, so hidden buttons never flash).
+  // Work after YouTube changes the page is split in two. Checks that stop
+  // something from flashing on screen run straight away; heavier ones (that
+  // measure the layout) run at most every 200 ms, so switching pages stays fast.
+  function fastChecks() { markWatchButtons(); markPinned(); markInterruptions(); fixSearchBox(); markShelves(); }
+  function slowChecks() { markViews(); markGuideSections(); markGifs(); limitHome(); expandForFullInfo(); }
+  let slowTimer = null;
+  function scheduleSlow() {
+    if (slowTimer) return;
+    slowTimer = setTimeout(() => { slowTimer = null; slowChecks(); }, 200);
+  }
   Unscroll.whenBody(() => {
-    markWatchButtons();
-    markPinned();
-    markViews();
-    markGuideSections();
-    markGifs();
-    limitHome();
-    expandForFullInfo();
+    fastChecks();
+    slowChecks();
     let queued = false;
     new MutationObserver(() => {
       if (queued) return;
       queued = true;
-      queueMicrotask(() => { queued = false; markWatchButtons(); markPinned(); markViews(); markGuideSections(); markGifs(); limitHome(); expandForFullInfo(); });
+      queueMicrotask(() => { queued = false; fastChecks(); scheduleSlow(); });
     }).observe(document.body, { childList: true, subtree: true });
   });
 })();

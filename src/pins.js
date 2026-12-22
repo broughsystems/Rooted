@@ -19,24 +19,22 @@
 
   // ---- storage -----------------------------------------------------------------
   async function load() {
-    let got;
-    try { got = (await browser.storage.sync.get(KEY))[KEY]; } catch {}
-    if (!got) got = (await browser.storage.local.get(KEY))[KEY];
-    pins = Array.isArray(got) ? got : [];
+    pins = await unscrollLoadPins();
     avatars = (await browser.storage.local.get(AV_KEY))[AV_KEY] || {};
     update();
   }
-  async function save() {
-    try { await browser.storage.sync.set({ [KEY]: pins }); }
-    catch { await browser.storage.local.set({ [KEY]: pins }); }
-  }
+  async function save() { await unscrollSavePins(pins); }
+  // Pinning waits for the saved list, so a click during page load can't
+  // overwrite your pins with a list holding only the new one.
+  let ready = null;
   browser.storage.onChanged.addListener(changes => {
-    if (changes[KEY]) { pins = changes[KEY].newValue || []; update(); }
+    if (changes[KEY]) { ready = load(); }
     if (changes[AV_KEY]) { avatars = changes[AV_KEY].newValue || {}; renderedSig = ""; update(); }
   });
 
   const isPinned = id => pins.some(p => p.id === id);
   async function togglePin(info) {
+    await ready;
     if (!info?.id) return;
     if (isPinned(info.id)) pins = pins.filter(p => p.id !== info.id);
     else {
@@ -66,8 +64,27 @@
     return Date.now() - urlChangedAt > 1500 && location.pathname === "/watch" && new URLSearchParams(location.search).get("v") === id &&
       document.querySelector("ytd-watch-flexy")?.getAttribute("video-id") === id;
   }
+  // YouTube's own player knows the video it's playing: its id, views, length
+  // and upload date. Read straight from it (Firefox lets content scripts reach
+  // page objects through wrappedJSObject); the page text is the fallback.
+  function playerStats(id) {
+    try {
+      const player = document.querySelector("#movie_player, #player-container-id #movie_player");
+      const r = (player?.wrappedJSObject || player)?.getPlayerResponse?.();
+      const vd = r?.videoDetails;
+      if (!vd || vd.videoId !== id) return null;
+      const out = {};
+      const v = parseInt(vd.viewCount); if (v) out.v = v;
+      const l = parseInt(vd.lengthSeconds); if (l) out.l = l;
+      const mf = r.microformat?.playerMicroformatRenderer;
+      const d = Date.parse(mf?.publishDate || mf?.uploadDate || ""); if (d) out.d = Math.round(d / 1000);
+      return out;
+    } catch { return null; }
+  }
   function readStats(id) {
-    const out = {};
+    const fromPlayer = playerStats(id);
+    if (fromPlayer && fromPlayer.v && fromPlayer.d) return fromPlayer;
+    const out = { ...(fromPlayer || {}) };
     if (!onVideo(id)) return out;
     // Structured data in the page, when it belongs to this video.
     if (document.querySelector('meta[itemprop="identifier"]')?.content === id) {
@@ -110,7 +127,7 @@
   let refreshedFor = "";
   function refreshPinned() {
     const id = location.pathname === "/watch" && new URLSearchParams(location.search).get("v");
-    if (!id || id === refreshedFor || !isPinned(id) || !onVideo(id)) return;
+    if (!id || id === refreshedFor || !isPinned(id)) return;
     const st = readStats(id);
     if (!st.v || !st.d) return; // not loaded yet; try again on the next update
     refreshedFor = id;
@@ -369,10 +386,14 @@
     const row = el("div", "uns-pins-row", left, grid, right);
     grid.addEventListener("scroll", () => updateArrows(row), { passive: true });
     shelf.append(head, row);
+    // Use the size measured last time at this window width straight away, so the
+    // row doesn't appear at one size and jump to another. With nothing saved yet,
+    // it stays invisible until measured.
+    if (!applyCachedLayout(shelf)) shelf.classList.add("uns-measuring");
     host.prepend(shelf);
     renderedSig = sig;
     placeRecommendedHeading(shelf);
-    layoutShelf();
+    layoutShelf(true);
   }
 
   // Each card uses YouTube's own card structure (yt-lockup-view-model >
@@ -467,9 +488,37 @@
   // Line the row up with YouTube's feed: same card width, gaps, left/right edges
   // and title fonts as the videos under "Recommended". Measured from the page so
   // it follows YouTube's own responsive layout (and the "Videos per row" setting).
-  function layoutShelf() {
+  const LAYOUT_KEY = "__rooted_pins_layout";
+  function applyCachedLayout(shelf) {
+    let c = null;
+    try { c = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null"); } catch {}
+    if (!c || c.w !== innerWidth) return false;
+    shelf.style.setProperty("--uns-card-w", c.width + "px");
+    shelf.style.setProperty("--uns-gap", c.gap + "px");
+    shelf.style.paddingLeft = c.left + "px";
+    shelf.style.paddingRight = c.right + "px";
+    for (const [k, v] of Object.entries(c.fonts || {})) shelf.style.setProperty(k, v);
+    cachedRec = c;
+    return true;
+  }
+  // The "Recommended" heading's spacing from last time, applied as soon as the
+  // heading exists, so the feed doesn't start lower and then jump up.
+  let cachedRec = null;
+  function applyCachedRec(head) {
+    if (!cachedRec || cachedRec.w !== innerWidth) return;
+    head.style.marginLeft = cachedRec.left + "px";
+    if (cachedRec.recMargin) head.style.marginBottom = cachedRec.recMargin;
+  }
+  // Measuring the feed forces the browser to work out the page layout, so it's
+  // only done when something that affects it changed.
+  let layoutSig = "";
+  function layoutShelf(force = false) {
     const shelf = document.getElementById("uns-pins");
     if (!shelf) return;
+    const feedNow = shelf.parentElement?.querySelector("ytd-rich-grid-renderer #contents");
+    const sigNow = [innerWidth, location.href, renderedSig.length, feedNow?.childElementCount || 0, shelf.classList.contains("uns-measuring")].join("|");
+    if (!force && sigNow === layoutSig) return;
+    layoutSig = sigNow;
     const host = shelf.parentElement;
     const hostBox = host.getBoundingClientRect();
     const feed = host.querySelector("ytd-rich-grid-renderer");
@@ -478,6 +527,15 @@
     const thumbs = feed ? [...feed.querySelectorAll("#contents > ytd-rich-item-renderer, #contents ytd-rich-item-renderer")]
       .map(t => t.getBoundingClientRect()).filter(r => r.width > 50) : [];
     let width, gap, left, right;
+    // How far the feed's titles sit from the card edge (avatar + gap), so the
+    // pinned cards' text lines up with them exactly.
+    const firstCard = feed?.querySelector("#contents ytd-rich-item-renderer");
+    const textBox = firstCard?.querySelector(".ytLockupMetadataViewModelTextContainer, #meta, #details #meta");
+    const avatarBox = firstCard?.querySelector(".ytLockupMetadataViewModelAvatar, yt-decorated-avatar-view-model, #avatar-link");
+    if (textBox && avatarBox && avatarBox.getClientRects().length) {
+      const g = textBox.getBoundingClientRect().left - avatarBox.getBoundingClientRect().right;
+      if (g >= 0 && g < 40) shelf.style.setProperty("--uns-meta-gap", g + "px");
+    }
     if (thumbs.length) {
       const row1 = thumbs.filter(r => Math.abs(r.top - thumbs[0].top) < 4);
       width = row1[0].width;
@@ -490,7 +548,7 @@
       gap = 16; left = right = 24;
       width = (hostBox.width - left - right - gap * (perRow - 1)) / perRow;
     }
-    if (width < 120) return; // page not laid out yet; try again on the next update
+    if (width < 120) { layoutSig = ""; return; } // page not laid out yet; try again on the next update
     shelf.style.setProperty("--uns-card-w", width + "px");
     shelf.style.setProperty("--uns-gap", Math.max(0, gap) + "px");
     shelf.style.paddingLeft = left + "px";
@@ -528,8 +586,21 @@
     copy(t, "title");
     copy(c, "channel");
     updateArrows(shelf.querySelector(".uns-pins-row"));
+    // remember this size for the next visit at this window width, then show the row
+    if (thumbs.length) {
+      const fonts = {};
+      for (const k of ["title", "channel"]) for (const p of ["size", "weight", "lh", "family"]) {
+        const v = shelf.style.getPropertyValue(`--uns-${k}-${p}`);
+        if (v) fonts[`--uns-${k}-${p}`] = v;
+      }
+      const mg = shelf.style.getPropertyValue("--uns-meta-gap");
+      if (mg) fonts["--uns-meta-gap"] = mg;
+      const recMargin = document.getElementById("uns-rec-head")?.style.marginBottom || "";
+      try { localStorage.setItem(LAYOUT_KEY, JSON.stringify({ w: innerWidth, width, gap: Math.max(0, gap), left, right, fonts, recMargin })); } catch {}
+    }
+    shelf.classList.remove("uns-measuring");
   }
-  window.addEventListener("resize", () => { clearTimeout(layoutShelf.t); layoutShelf.t = setTimeout(layoutShelf, 100); });
+  window.addEventListener("resize", () => { clearTimeout(layoutShelf.t); layoutShelf.t = setTimeout(() => layoutShelf(true), 100); });
 
   // A "Recommended" title between the Pinned row and YouTube's feed, so the two
   // are clearly separate. Skipped when the Home feed is hidden.
@@ -539,6 +610,7 @@
     if (!head) {
       head = el("div", "uns-pins-head", "Recommended");
       head.id = "uns-rec-head";
+      applyCachedRec(head);
     }
     if (shelf.nextElementSibling !== head) shelf.after(head);
   }
@@ -554,9 +626,15 @@
   }
 
   // ---- wiring ---------------------------------------------------------------------------
-  function update() { addWatchButton(); addPlaylistButton(); addPanelButton(); refreshPinned(); refreshPlaylist(); renderShelf(); layoutShelf(); }
+  function update() {
+    const path = location.pathname;
+    if (path === "/watch") { addWatchButton(); addPanelButton(); refreshPinned(); }
+    else document.querySelectorAll(".uns-pin-watch:not(.uns-pin-list), .uns-pin-panel").forEach(b => b.remove());
+    if (path === "/playlist" || document.querySelector(".uns-pin-list")) { addPlaylistButton(); refreshPlaylist(); }
+    if (path === "/" || document.getElementById("uns-pins")) { renderShelf(); layoutShelf(); }
+  }
 
-  load();
+  ready = load();
   Unscroll.onChange(update);
   document.addEventListener("yt-navigate-start", () => { urlChangedAt = Date.now(); });
   document.addEventListener("yt-navigate-finish", () => { urlChangedAt = Date.now(); renderedSig = ""; update(); });
@@ -566,8 +644,11 @@
     new MutationObserver(() => {
       if (queued) return;
       queued = true;
-      // a short delay batches YouTube's bursts of mutations while scrolling
-      setTimeout(() => { queued = false; update(); }, 150);
+      // a short delay batches YouTube's bursts of mutations while scrolling, but
+      // on Home the Pinned row is drawn right away the first time
+      const firstPaint = location.pathname === "/" && pins.length && !document.getElementById("uns-pins");
+      if (firstPaint) queueMicrotask(() => { queued = false; update(); });
+      else setTimeout(() => { queued = false; update(); }, 150);
     }).observe(document.body, { childList: true, subtree: true });
   });
 })();

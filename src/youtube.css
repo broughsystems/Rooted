@@ -135,11 +135,15 @@ html[data-uns-yt_hidemerch] :is(ytm-merch-shelf-renderer, ytm-ticket-shelf-rende
 
 /* ---------- Navigation ---------- */
 /* Guide sections are matched by the links they contain, not their (localised) titles */
-html[data-uns-yt_hideexplore] ytd-guide-section-renderer:has(a[href^="/feed/trending"], a[href^="/gaming"], a[href*="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ"], a[href*="/channel/UCYfdidRxbB8Qhf0Nx7ioOYw"]),
-html[data-uns-yt_hideexplore] ytd-guide-entry-renderer:has(a[href^="/feed/trending"], a[href^="/feed/explore"]),
-html[data-uns-yt_hideexplore] ytd-mini-guide-entry-renderer:has(a[href^="/feed/explore"], a[href^="/feed/trending"]) { display: none !important; }
+/* entries one by one (Trending, Music, Gaming, News, Sports, Live, Shopping, Movies,
+   Courses, Podcasts, Playables, Fashion), plus the section titled "Explore" */
+html[data-uns-yt_hideexplore] ytd-guide-section-renderer[uns-guide-sec="explore"],
+html[data-uns-yt_hideexplore] ytd-guide-entry-renderer:has(a[href^="/feed/trending"], a[href^="/feed/explore"], a[href^="/gaming"], a[href^="/feed/storefront"], a[href^="/feed/courses"], a[href^="/feed/podcasts"], a[href^="/playables"], a[href^="/feed/news_destination"], a[href^="/feed/sports_destination"], a[href*="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ"], a[href*="/channel/UCYfdidRxbB8Qhf0Nx7ioOYw"], a[href*="/channel/UCEgdi0XIXXZ-qJOFPf4JSKw"], a[href*="/channel/UC4R8DWoMoI7CAwX8_LjQHig"], a[href*="/channel/UCkYQyvc_i9hXEo4xic9Hh2g"], a[href*="/channel/UCrpQ4p1Ql_hG8rKXIKM1MOQ"]),
+html[data-uns-yt_hideexplore] ytd-mini-guide-entry-renderer:has(a[href^="/feed/trending"], a[href^="/feed/explore"], a[href^="/gaming"], a[href^="/feed/storefront"], a[href^="/feed/courses"], a[href^="/feed/podcasts"], a[href^="/playables"], a[href^="/feed/news_destination"], a[href^="/feed/sports_destination"], a[href*="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ"], a[href*="/channel/UCYfdidRxbB8Qhf0Nx7ioOYw"], a[href*="/channel/UCEgdi0XIXXZ-qJOFPf4JSKw"], a[href*="/channel/UC4R8DWoMoI7CAwX8_LjQHig"], a[href*="/channel/UCkYQyvc_i9hXEo4xic9Hh2g"], a[href*="/channel/UCrpQ4p1Ql_hG8rKXIKM1MOQ"]) { display: none !important; }
 
-html[data-uns-yt_hidemorefromyt] ytd-guide-section-renderer:has(a[href*="youtube.com/premium"], a[href^="/premium"], a[href*="music.youtube.com"], a[href*="youtubekids.com"]) { display: none !important; }
+html[data-uns-yt_hidemorefromyt] [uns-guide-sec="more"],
+html[data-uns-yt_hidemorefromyt] ytd-guide-entry-renderer:has(a[href*="tv.youtube.com"], a[href^="/new"], a[href^="/charts"], a[href^="/paid_memberships"]),
+html[data-uns-yt_hidemorefromyt] ytd-guide-entry-renderer:has(a[href*="youtube.com/premium"], a[href^="/premium"], a[href*="music.youtube.com"], a[href*="youtubekids.com"], a[href*="studio.youtube.com"]) { display: none !important; }
 
 html[data-uns-yt_hidenotifications] ytd-notification-topbar-button-renderer { display: none !important; }
 
@@ -206,6 +210,8 @@ html[data-uns-yt_hideguidefooter] ytd-guide-renderer #footer { display: none !im
 /* (no :has() inside :has(): Firefox rejects the whole rule if one is nested) */
 html[data-uns-yt_hidereporthistory] ytd-guide-entry-renderer:has(a[href*="reporthistory"], a[title="Report history"]),
 html[data-uns-yt_hidereporthistory] ytd-guide-section-renderer[uns-only-rh] { display: none !important; }
+/* a sidebar section with nothing left showing (its entries were all hidden above) */
+html[data-uns-yt_enabled] ytd-guide-section-renderer[uns-guide-empty] { display: none !important; }
 
 /* With the chip bar hidden, YouTube's see-through strip under the top bar
    (#frosted-glass, sized for top bar + chips) would cover the top of Home,
@@ -241,3 +247,9 @@ html[data-uns-yt_hidehowmade] ytm-slim-video-metadata-section-renderer how-this-
 
 /* ---------- GIFs in comments (youtube.js tags them) ---------- */
 html[data-uns-yt_hidecommentgifs] :is([uns-gif], [uns-gif-only]) { display: none !important; }
+
+/* ---------- voice search, "Experiencing interruptions?" ---------- */
+html[data-uns-yt_hidevoicesearch] :is(#voice-search-button, ytd-masthead #voice-search-button, button[aria-label="Search with your voice"],
+  ytm-voice-search-button, .ytSearchboxComponentVoiceSearchButton) { display: none !important; }
+html[data-uns-yt_hideinterruptions] [uns-interrupt] { display: none !important; }
+html[data-uns-yt_hidemostrelevant] [uns-most-relevant] { display: none !important; }

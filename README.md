@@ -2,7 +2,7 @@
 
 <h1 align="center">Rooted</h1>
 
-A Firefox extension that removes the bloated parts of social media designed to keep you scrolling. Everything is a toggle in the toolbar menu, and any setting can be locked so your own rules are hard to break.
+A Firefox extension that removes the bloated parts of social media designed to keep you scrolling. Everything is a toggle in the toolbar menu.
 
 Works on Firefox for desktop and Android.
 
@@ -16,10 +16,10 @@ Rooted is fully open source under the MIT license, and all of its code is readab
 
 Rooted collects no data and never contacts any server of its own. It has one permission, `storage`, for your settings. It only runs on youtube.com and reddit.com.
 
-* Settings and pinned videos sync between your computers through Firefox Sync (`storage.sync`). Settings can be exported to a JSON file.
-* Locks, your last video speed and the channel pictures of pinned videos stay on the device (`storage.local`).
+* Settings and pinned videos sync between your computers through Firefox Sync (`storage.sync`). Both can be exported to a JSON file.
+* Your last video speed, the channel pictures of pinned videos and a backup copy of your pins stay on the device (`storage.local`).
 * The Pinned row on YouTube Home shows thumbnails and channel pictures from YouTube's own image servers (`i.ytimg.com`, `yt3.ggpht.com`), the same places YouTube loads them from.
-* A copy of your on/off settings is cached in the page's own `localStorage` so hidden elements don't flash on load. It contains only your toggle choices.
+* A copy of your on/off settings is cached in the page's own `localStorage` so hidden elements don't flash on load, along with the Pinned row's last measured size so it doesn't jump. It contains nothing else.
 
 ## Running from source
 

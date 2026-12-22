@@ -216,10 +216,15 @@
   Unscroll.whenBody(() => {
     run();
     let queued = false;
-    new MutationObserver(() => {
-      if (queued) return;
+    // Only video pages have descriptions, and only changes inside the video's
+    // info box matter, so the rest of YouTube's page changes are ignored.
+    new MutationObserver(records => {
+      if (queued || !location.pathname.startsWith("/watch")) return;
+      if (!records.some(r => (r.target.nodeType === 1 ? r.target : r.target.parentElement)?.closest?.("ytd-watch-metadata"))) return;
       queued = true;
       queueMicrotask(() => { queued = false; run(); });
-    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    }).observe(document.body, { childList: true, subtree: true });
+    // catches the info box appearing after a page change
+    setInterval(() => { if (location.pathname.startsWith("/watch")) run(); }, 1000);
   });
 })();

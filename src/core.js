@@ -56,16 +56,13 @@ var Unscroll = (() => {
   }).observe(document, { childList: true });
 
   // 2) authoritative values from extension storage
-  let raw = {}, locks = {};
   const refreshFromStorage = async () => {
-    raw = (await unscrollLoadSettings()) || {};
-    locks = await unscrollLoadLocks(raw);
-    update(unscrollApplyLocks({ ...raw }, locks));
+    update((await unscrollLoadSettings()) || {});
   };
   const ready = refreshFromStorage();
 
   browser.storage.onChanged.addListener(changes => {
-    if (changes.settings || changes.locks) refreshFromStorage();
+    if (changes.settings) refreshFromStorage();
   });
 
   // Fire `fn` whenever the URL changes (both sites are single-page apps).
